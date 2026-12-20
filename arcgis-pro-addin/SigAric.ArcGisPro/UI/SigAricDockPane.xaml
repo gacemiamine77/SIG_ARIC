@@ -1,0 +1,314 @@
+<UserControl x:Class="SigAric.ArcGisPro.UI.SigAricDockPaneView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="760"
+             d:DesignWidth="420">
+  <Grid Margin="8">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <!-- En-tête -->
+    <Border Grid.Row="0" Background="#0F172A" CornerRadius="6" Padding="10,8" Margin="0,0,0,8">
+      <DockPanel LastChildFill="True">
+        <TextBlock Text="SIG-ARIC" Foreground="White" FontWeight="Bold" FontSize="14" DockPanel.Dock="Left" />
+        <TextBlock Text="{Binding ApiBadge}" Foreground="#94A3B8" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+
+    <!-- Onglets fonctionnels complets -->
+    <TabControl Grid.Row="1">
+      <!-- 1. Connexion & Réseau -->
+      <TabItem Header="Réseau">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="6">
+            <TextBlock Text="Contexte DEMO (rôle &amp; wilaya)" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBlock Text="Rôle :" FontSize="11" Foreground="#475569" />
+            <ComboBox ItemsSource="{Binding RoleOptions}"
+                      SelectedValuePath="Code"
+                      DisplayMemberPath="Label"
+                      SelectedValue="{Binding SelectedRole}"
+                      Margin="0,2,0,6" />
+            <TextBlock Text="Périmètre wilaya :" FontSize="11" Foreground="#475569" />
+            <ComboBox ItemsSource="{Binding WilayaOptions}"
+                      SelectedValuePath="Code"
+                      DisplayMemberPath="Label"
+                      SelectedValue="{Binding SelectedWilaya}"
+                      Margin="0,2,0,10" />
+
+            <Button Content="Actualiser les données API" Command="{Binding RefreshAllCommand}" Padding="8,6" Margin="0,0,0,6" />
+            <Button Content="Charger couches ArcGIS Enterprise / PostGIS" Command="{Binding LoadEnterpriseLayersCommand}" Padding="8,6" Margin="0,0,0,10" />
+
+            <Separator Margin="0,4,0,10" />
+
+            <TextBlock Text="Projection directe du réseau sur la carte" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBlock Text="Filtrer par nature de lien :" FontSize="11" Foreground="#475569" />
+            <ComboBox ItemsSource="{Binding NatureFilterOptions}"
+                      SelectedValuePath="Code"
+                      DisplayMemberPath="Label"
+                      SelectedValue="{Binding SelectedNatureFilter}"
+                      Margin="0,2,0,8" />
+            <Button Content="Afficher le réseau sur la carte" Command="{Binding DrawNetworkCommand}" Padding="8,6" Margin="0,0,0,6" />
+            <Button Content="Effacer les calques graphiques" Command="{Binding ClearOverlaysCommand}" Padding="8,5" />
+
+            <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,12,0,0">
+              <StackPanel>
+                <TextBlock Text="Légende des liens" FontWeight="SemiBold" FontSize="11" Margin="0,0,0,4" />
+                <TextBlock Text="• Bleu : Flux physique (électricité, eau)" FontSize="11" Foreground="#2563EB" />
+                <TextBlock Text="• Violet : Télécoms / SCADA" FontSize="11" Foreground="#9333EA" />
+                <TextBlock Text="• Ambre : Co-localisation géographique" FontSize="11" Foreground="#D97706" />
+                <TextBlock Text="• Sarcelle : Soutien organisationnel" FontSize="11" Foreground="#0D9488" />
+                <TextBlock Text="• Tirets : lien non encore validé" FontSize="11" Foreground="#64748B" Margin="0,3,0,0" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- 2. Dépendances & Traçage -->
+      <TabItem Header="Dépendances">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="6">
+            <TextBlock Text="Traçage interactif amont / aval" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <ComboBox ItemsSource="{Binding Services}"
+                      SelectedItem="{Binding SelectedTraceService}"
+                      DisplayMemberPath="DisplayLabel"
+                      Margin="0,0,0,6" />
+            <UniformGrid Columns="2" Margin="0,0,0,6">
+              <Button Content="Tracer Amont" Command="{Binding TraceUpstreamCommand}" Padding="6,5" Margin="0,0,3,0" />
+              <Button Content="Tracer Aval" Command="{Binding TraceDownstreamCommand}" Padding="6,5" Margin="3,0,0,0" />
+            </UniformGrid>
+            <TextBlock Text="{Binding TraceSummary}" TextWrapping="Wrap" FontSize="11" Foreground="#334155" Margin="0,0,0,6" />
+
+            <ListView ItemsSource="{Binding TraceNodes}" MaxHeight="130" Margin="0,0,0,10">
+              <ListView.View>
+                <GridView>
+                  <GridViewColumn Header="Niv." DisplayMemberBinding="{Binding Depth}" Width="38" />
+                  <GridViewColumn Header="Code" DisplayMemberBinding="{Binding ServiceCode}" Width="90" />
+                  <GridViewColumn Header="Secteur" DisplayMemberBinding="{Binding SectorCode}" Width="70" />
+                  <GridViewColumn Header="Poids" DisplayMemberBinding="{Binding CumulativeWeight, StringFormat={}{0:P0}}" Width="55" />
+                  <GridViewColumn Header="Cycle" DisplayMemberBinding="{Binding IsCycle}" Width="46" />
+                </GridView>
+              </ListView.View>
+            </ListView>
+
+            <Separator Margin="0,2,0,8" />
+
+            <TextBlock Text="Liens de dépendance existants" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <ListView ItemsSource="{Binding Dependencies}"
+                      SelectedItem="{Binding SelectedDependencyRow}"
+                      MaxHeight="150"
+                      Margin="0,0,0,6">
+              <ListView.View>
+                <GridView>
+                  <GridViewColumn Header="Amont" DisplayMemberBinding="{Binding UpstreamCode}" Width="82" />
+                  <GridViewColumn Header="Aval" DisplayMemberBinding="{Binding DownstreamCode}" Width="82" />
+                  <GridViewColumn Header="Nature" DisplayMemberBinding="{Binding NatureLabel}" Width="90" />
+                  <GridViewColumn Header="Int." DisplayMemberBinding="{Binding IntensityText}" Width="46" />
+                  <GridViewColumn Header="Statut" DisplayMemberBinding="{Binding Status}" Width="85" />
+                </GridView>
+              </ListView.View>
+            </ListView>
+            <UniformGrid Columns="2" Margin="0,0,0,10">
+              <Button Content="Valider lien" Command="{Binding ValidateDependencyCommand}" Padding="6,4" Margin="0,0,3,0" />
+              <Button Content="Rejeter lien" Command="{Binding RejectDependencyCommand}" Padding="6,4" Margin="3,0,0,0" />
+            </UniformGrid>
+
+            <Expander Header="Créer une nouvelle dépendance" IsExpanded="False">
+              <StackPanel Margin="0,6,0,0">
+                <TextBlock Text="Service amont :" FontSize="11" />
+                <ComboBox ItemsSource="{Binding Services}" SelectedItem="{Binding NewDepUpstream}" DisplayMemberPath="DisplayLabel" Margin="0,2,0,5" />
+                <TextBlock Text="Service aval :" FontSize="11" />
+                <ComboBox ItemsSource="{Binding Services}" SelectedItem="{Binding NewDepDownstream}" DisplayMemberPath="DisplayLabel" Margin="0,2,0,5" />
+                <TextBlock Text="Nature :" FontSize="11" />
+                <ComboBox ItemsSource="{Binding NatureOptions}" SelectedValuePath="Code" DisplayMemberPath="Label" SelectedValue="{Binding NewDepNature}" Margin="0,2,0,5" />
+                <UniformGrid Columns="3" Margin="0,0,0,5">
+                  <StackPanel Margin="0,0,3,0">
+                    <TextBlock Text="Intensité (0-1)" FontSize="10" />
+                    <TextBox Text="{Binding NewDepIntensity}" />
+                  </StackPanel>
+                  <StackPanel Margin="2,0,2,0">
+                    <TextBlock Text="Seuil (0-1)" FontSize="10" />
+                    <TextBox Text="{Binding NewDepThreshold}" />
+                  </StackPanel>
+                  <StackPanel Margin="3,0,0,0">
+                    <TextBlock Text="Autonomie (h)" FontSize="10" />
+                    <TextBox Text="{Binding NewDepAutonomyHours}" />
+                  </StackPanel>
+                </UniformGrid>
+                <TextBlock Text="Justification :" FontSize="11" />
+                <TextBox Text="{Binding NewDepRationale}" Margin="0,2,0,6" />
+                <Button Content="Enregistrer la dépendance" Command="{Binding CreateDependencyCommand}" Padding="8,5" />
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- 3. Simulation & Cascade -->
+      <TabItem Header="Simulation">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="6">
+            <TextBlock Text="Paramètres de simulation déterministe" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBlock Text="Service cible :" FontSize="11" />
+            <ComboBox ItemsSource="{Binding Services}" SelectedItem="{Binding SelectedSimService}" DisplayMemberPath="DisplayLabel" Margin="0,2,0,5" />
+            <TextBlock Text="Type de perturbation :" FontSize="11" />
+            <ComboBox ItemsSource="{Binding PerturbationOptions}" SelectedValuePath="Code" DisplayMemberPath="Label" SelectedValue="{Binding SelectedPerturbationType}" Margin="0,2,0,5" />
+
+            <UniformGrid Columns="3" Margin="0,0,0,5">
+              <StackPanel Margin="0,0,3,0">
+                <TextBlock Text="Durée (h)" FontSize="10" />
+                <TextBox Text="{Binding SimDurationHours}" />
+              </StackPanel>
+              <StackPanel Margin="2,0,2,0">
+                <TextBlock Text="Dégrad. (%)" FontSize="10" />
+                <TextBox Text="{Binding SimDegradationPercent}" />
+              </StackPanel>
+              <StackPanel Margin="3,0,0,0">
+                <TextBlock Text="Horizon (h)" FontSize="10" />
+                <TextBox Text="{Binding SimHorizonHours}" />
+              </StackPanel>
+            </UniformGrid>
+
+            <WrapPanel Margin="0,2,0,8">
+              <CheckBox Content="Secours" IsChecked="{Binding SimEnableBackups}" Margin="0,0,10,0" />
+              <CheckBox Content="Substitutions" IsChecked="{Binding SimEnableSubstitutions}" Margin="0,0,10,0" />
+              <CheckBox Content="Comparer renforcé" IsChecked="{Binding SimCompareReinforced}" />
+            </WrapPanel>
+
+            <Button Content="Lancer simulation + tracer cascade" Command="{Binding RunSimulationCommand}" Padding="8,6" Margin="0,0,0,6" />
+            <UniformGrid Columns="2" Margin="0,0,0,8">
+              <Button Content="Tout afficher" Command="{Binding DrawFullCascadeCommand}" Padding="6,4" Margin="0,0,3,0" />
+              <Button Content="Exporter (.md)" Command="{Binding ExportReportCommand}" Padding="6,4" Margin="3,0,0,0" />
+            </UniformGrid>
+
+            <Border Background="#F1F5F9" CornerRadius="4" Padding="8" Margin="0,0,0,8">
+              <StackPanel>
+                <TextBlock Text="{Binding SimKpiHeadline}" FontWeight="Bold" FontSize="12" />
+                <TextBlock Text="{Binding SimKpiDetails}" TextWrapping="Wrap" FontSize="11" Margin="0,2,0,0" />
+                <TextBlock Text="{Binding SimReinforcedText}" TextWrapping="Wrap" FontSize="11" Foreground="#0F766E" Margin="0,3,0,0" />
+                <TextBlock Text="{Binding SimAlertsBanner}" TextWrapping="Wrap" FontSize="11" FontWeight="SemiBold" Foreground="#B91C1C" Margin="0,4,0,0" />
+              </StackPanel>
+            </Border>
+
+            <!-- Curseur temporel de lecture de cascade sur carte -->
+            <TextBlock Text="{Binding CascadeStepLabel}" FontSize="11" FontWeight="SemiBold" />
+            <Slider Minimum="0"
+                    Maximum="{Binding CascadeStepMax}"
+                    Value="{Binding CascadeStepCurrent}"
+                    TickFrequency="1"
+                    IsSnapToTickEnabled="True"
+                    Margin="0,2,0,8" />
+
+            <!-- 8 dimensions de résilience -->
+            <TextBlock Text="8 dimensions de résilience" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <ItemsControl ItemsSource="{Binding Dimensions}" Margin="0,0,0,8">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid Margin="0,1">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="112" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="42" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="11" VerticalAlignment="Center" />
+                    <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Percent}" Height="10" Margin="4,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding PercentText}" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="Services affectés" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <ListView ItemsSource="{Binding AffectedServices}"
+                      SelectedItem="{Binding SelectedAffectedService}"
+                      MaxHeight="150"
+                      Margin="0,0,0,5">
+              <ListView.View>
+                <GridView>
+                  <GridViewColumn Header="Service" DisplayMemberBinding="{Binding ServiceCode}" Width="88" />
+                  <GridViewColumn Header="Min %" DisplayMemberBinding="{Binding MinPerformancePercent, StringFormat={}{0:F0}%}" Width="48" />
+                  <GridViewColumn Header="Seuil" DisplayMemberBinding="{Binding BreachedVitalThreshold}" Width="44" />
+                  <GridViewColumn Header="Atténuation" DisplayMemberBinding="{Binding MitigationLabel}" Width="115" />
+                </GridView>
+              </ListView.View>
+            </ListView>
+            <Button Content="Zoomer sur le service sélectionné" Command="{Binding ZoomAffectedServiceCommand}" Padding="6,4" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- 4. Actifs & Audit -->
+      <TabItem Header="Actifs &amp; Audit">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="6">
+            <TextBlock Text="Infrastructures critiques" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBox Text="{Binding InfraSearch, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" ToolTip="Rechercher par nom, code, secteur ou commune" />
+            <ListView ItemsSource="{Binding Infrastructures}"
+                      SelectedItem="{Binding SelectedInfrastructure}"
+                      MaxHeight="210"
+                      Margin="0,0,0,6">
+              <ListView.View>
+                <GridView>
+                  <GridViewColumn Header="Code" DisplayMemberBinding="{Binding Code}" Width="90" />
+                  <GridViewColumn Header="Nom" DisplayMemberBinding="{Binding Name}" Width="140" />
+                  <GridViewColumn Header="Statut" DisplayMemberBinding="{Binding ValidationStatus}" Width="85" />
+                </GridView>
+              </ListView.View>
+            </ListView>
+            <UniformGrid Columns="3" Margin="0,0,0,10">
+              <Button Content="Zoomer" Command="{Binding ZoomInfrastructureCommand}" Padding="4,4" Margin="0,0,2,0" />
+              <Button Content="Valider" Command="{Binding ValidateInfrastructureCommand}" Padding="4,4" Margin="2,0,2,0" />
+              <Button Content="Rejeter" Command="{Binding RejectInfrastructureCommand}" Padding="4,4" Margin="2,0,0,0" />
+            </UniformGrid>
+
+            <Separator Margin="0,4,0,8" />
+
+            <TextBlock Text="Journal d’audit récent" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <ListView ItemsSource="{Binding AuditLogs}" MaxHeight="200">
+              <ListView.View>
+                <GridView>
+                  <GridViewColumn Header="Action" DisplayMemberBinding="{Binding Action}" Width="105" />
+                  <GridViewColumn Header="Rôle" DisplayMemberBinding="{Binding ActorRole}" Width="78" />
+                  <GridViewColumn Header="Résultat" DisplayMemberBinding="{Binding Outcome}" Width="65" />
+                  <GridViewColumn Header="Résumé" DisplayMemberBinding="{Binding Summary}" Width="180" />
+                </GridView>
+              </ListView.View>
+            </ListView>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- 5. Historique -->
+      <TabItem Header="Historique">
+        <StackPanel Margin="6">
+          <TextBlock Text="Simulations récentes (serveur)" FontWeight="SemiBold" Margin="0,0,0,6" />
+          <ListView ItemsSource="{Binding SimulationHistory}"
+                    SelectedItem="{Binding SelectedHistoryRun}"
+                    Height="320"
+                    Margin="0,0,0,8">
+            <ListView.View>
+              <GridView>
+                <GridViewColumn Header="Scénario" DisplayMemberBinding="{Binding ScenarioName}" Width="185" />
+                <GridViewColumn Header="Score" DisplayMemberBinding="{Binding CompositeScorePercent, StringFormat={}{0:F1}}" Width="52" />
+                <GridViewColumn Header="Crit." DisplayMemberBinding="{Binding Summary.ServicesCriticalBreach}" Width="40" />
+                <GridViewColumn Header="Cascade" DisplayMemberBinding="{Binding Summary.MaxCascadeDepth}" Width="52" />
+              </GridView>
+            </ListView.View>
+          </ListView>
+          <Button Content="Recharger cette simulation sur la carte" Command="{Binding LoadHistoryRunCommand}" Padding="8,6" />
+        </StackPanel>
+      </TabItem>
+    </TabControl>
+
+    <!-- Barre de statut -->
+    <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="0,1,0,0" Padding="6,5" Margin="0,8,0,0">
+      <TextBlock Text="{Binding StatusMessage}" FontSize="11" TextWrapping="Wrap" Foreground="#334155" />
+    </Border>
+  </Grid>
+</UserControl>

@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWPF>true</UseWPF>
+    <OutputType>Library</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SigAric.ArcGisPro</RootNamespace>
+    <AssemblyName>SigAric.ArcGisPro</AssemblyName>
+    <Platforms>x64</Platforms>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <ArcGISProInstallationPath Condition="'$(ArcGISProInstallationPath)' == ''">C:\Program Files\ArcGIS\Pro</ArcGISProInstallationPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AddInContent Include="Config.daml" />
+    <AddInContent Include="Config\sigaric-addin.example.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </AddInContent>
+  </ItemGroup>
+
+  <!-- Références ArcGIS Pro 3.x SDK (résolues depuis l'installation locale ArcGIS Pro) -->
+  <ItemGroup>
+    <Reference Include="ArcGIS.Desktop.Framework">
+      <HintPath>$(ArcGISProInstallationPath)\bin\ArcGIS.Desktop.Framework.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="ArcGIS.Core">
+      <HintPath>$(ArcGISProInstallationPath)\bin\ArcGIS.Core.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="ArcGIS.Desktop.Core">
+      <HintPath>$(ArcGISProInstallationPath)\bin\Extensions\Core\ArcGIS.Desktop.Core.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="ArcGIS.Desktop.Mapping">
+      <HintPath>$(ArcGISProInstallationPath)\bin\Extensions\Mapping\ArcGIS.Desktop.Mapping.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Utiliser le package Esri officiel dans Visual Studio pour générer automatiquement le .esriAddinX -->
+  <Import Project="$(ArcGISProInstallationPath)\bin\Esri.ProApp.SDK.Desktop.targets" Condition="Exists('$(ArcGISProInstallationPath)\bin\Esri.ProApp.SDK.Desktop.targets')" />
+</Project>

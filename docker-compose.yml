@@ -1,0 +1,76 @@
+# ============================================================================
+# SIG-ARIC — Architecture de déploiement modulaire (Pilier 1 : Pilote)
+# Aucun secret codé en dur : copier .env.example vers .env avant exécution.
+# ============================================================================
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: sigaric-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sigaric_demo}
+      POSTGRES_USER: ${POSTGRES_USER:-sigaric_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/migrations:/docker-entrypoint-initdb.d/migrations:ro
+    networks:
+      - sigaric_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sigaric_app} -d ${POSTGRES_DB:-sigaric_demo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: sigaric-redis
+    restart: unless-stopped
+    networks:
+      - sigaric_internal
+
+  api:
+    build:
+      context: ./backend
+    container_name: sigaric-fastapi
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      DB_DSN: postgresql://${POSTGRES_USER:-sigaric_app}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sigaric_demo}
+      REDIS_URL: redis://redis:6379/0
+      SIGARIC_ENV: ${SIGARIC_ENV:-DEMO}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Definir JWT_SECRET_KEY dans .env}
+    networks:
+      - sigaric_internal
+    ports:
+      - "8000:8000"
+
+  geoserver:
+    image: docker.osgeo.org/geoserver:2.25.2
+    container_name: sigaric-geoserver
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SKIP_DEMO_DATA: "true"
+      CORS_ENABLED: "false"
+    volumes:
+      - geoserver_data:/opt/geoserver_data
+    networks:
+      - sigaric_internal
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
+  geoserver_data:
+
+networks:
+  sigaric_internal:
+    driver: bridge

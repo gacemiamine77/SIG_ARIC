@@ -1,0 +1,6 @@
+{
+  "name": "SIG-ARIC",
+  "description": "Système d'Information Géographique Intelligent pour l'Analyse de la Résilience des Infrastructures Critiques.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
