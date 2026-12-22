@@ -12,6 +12,7 @@ public sealed class AddInConfig
     public string EnterpriseInfrastructuresServiceUrl { get; set; } = string.Empty;
     public string EnterpriseDependenciesServiceUrl { get; set; } = string.Empty;
     public string DefaultSdeConnectionFilePath { get; set; } = string.Empty;
+    public bool UseAllInfrastructuresView { get; set; }
 }
 
 public sealed class HealthResponse

@@ -7,5 +7,6 @@
   "EnterpriseInfrastructuresServiceUrl": "https://gis.example.dz/server/rest/services/SIGARIC/Infrastructures_N0_N1/MapServer/0",
   "EnterpriseDependenciesServiceUrl": "https://gis.example.dz/server/rest/services/SIGARIC/Dependencies/MapServer/0",
   "DefaultSdeConnectionFilePath": "",
-  "Note": "Ne jamais stocker de mot de passe ou de jeton API dans ce fichier. Utiliser l'authentification Portal/OIDC ou un jeton de session."
+  "UseAllInfrastructuresView": false,
+  "Note": "Ne jamais stocker de mot de passe ou de jeton API dans ce fichier. Utiliser l'authentification Portal/OIDC ou un jeton de session. Laisser UseAllInfrastructuresView a false pour la vue N0/N1 ; passer a true uniquement avec un role PostgreSQL habilite sur spatial.vw_arcgis_infrastructures_all."
 }

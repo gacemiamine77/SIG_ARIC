@@ -81,7 +81,9 @@ Ce dossier fournit l’architecture technique, le contrat d’API, le script SQL
 4. Copier `Config/sigaric-addin.example.json` vers `%LOCALAPPDATA%\SIG-ARIC\sigaric-addin.json` et renseigner :
    - `ApiBaseUrl` (URL HTTPS du serveur SIG-ARIC),
    - `PortalUrl` (URL de votre Portal for ArcGIS Enterprise),
-   - `EnterpriseInfrastructuresServiceUrl` et `EnterpriseDependenciesServiceUrl` (optionnel : services publiés depuis les vues `spatial.vw_arcgis_*`).
+   - `EnterpriseInfrastructuresServiceUrl` et `EnterpriseDependenciesServiceUrl` (optionnel : services publiés depuis les vues `spatial.vw_arcgis_*`),
+   - `DefaultSdeConnectionFilePath` (optionnel : chemin vers le fichier `.sde` PostgreSQL/PostGIS lecture seule),
+   - `UseAllInfrastructuresView` (`false` par défaut → `vw_arcgis_infrastructures_n0_n1` ; `true` → `vw_arcgis_infrastructures_all`, uniquement pour un rôle PostgreSQL habilité).
    - **Ne jamais stocker de mot de passe ou de jeton API dans ce fichier.**
 5. Double-cliquer sur `.esriAddinX` pour l’installer localement, ou le déposer dans un dossier réseau partagé déclaré dans **ArcGIS Pro → Options → Add-In Manager** pour toute l’équipe.
 

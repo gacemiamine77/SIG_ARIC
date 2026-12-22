@@ -132,13 +132,27 @@ public sealed class EnterpriseLayerService
                 var sdePath = config.DefaultSdeConnectionFilePath.Trim();
                 using var datastore = new Database(new DatabaseConnectionFile(new Uri(sdePath)));
 
+                var useAllView = config.UseAllInfrastructuresView;
+                var infraQueryName = useAllView
+                    ? "sigaric_infrastructures_all"
+                    : "sigaric_infrastructures_n0_n1";
+                var infraViewName = useAllView
+                    ? "spatial.vw_arcgis_infrastructures_all"
+                    : "spatial.vw_arcgis_infrastructures_n0_n1";
+                var infraLayerName = useAllView
+                    ? loc.T("SIG-ARIC Infrastructures N0-N3 (PostGIS)", "SIG-ARIC البنيات التحتية N0-N3 (PostGIS)")
+                    : loc.T("SIG-ARIC Infrastructures (PostGIS)", "SIG-ARIC البنيات التحتية (PostGIS)");
+                string[] infraAliases = useAllView
+                    ? ["SIG-ARIC Infrastructures N0-N3 (PostGIS)", "SIG-ARIC البنيات التحتية N0-N3 (PostGIS)"]
+                    : ["SIG-ARIC Infrastructures (PostGIS)", "SIG-ARIC البنيات التحتية (PostGIS)"];
+
                 var pgViews = new (string QueryName, string LayerName, string[] Aliases, string Sql, GeometryType ShapeType)[]
                 {
                     (
-                        "sigaric_infrastructures_n0_n1",
-                        loc.T("SIG-ARIC Infrastructures (PostGIS)", "SIG-ARIC البنيات التحتية (PostGIS)"),
-                        ["SIG-ARIC Infrastructures (PostGIS)", "SIG-ARIC البنيات التحتية (PostGIS)"],
-                        "SELECT objectid, id, code, name, sector_code, sector_name, color_hex, wilaya_code, wilaya_name, commune_code, commune_name, classification, validation_status, is_synthetic, ST_SetSRID(ST_PointOnSurface(geom), 4326)::geometry(Point, 4326) AS geom FROM spatial.vw_arcgis_infrastructures_n0_n1 WHERE geom IS NOT NULL",
+                        infraQueryName,
+                        infraLayerName,
+                        infraAliases,
+                        $"SELECT objectid, id, code, name, sector_code, sector_name, color_hex, wilaya_code, wilaya_name, commune_code, commune_name, classification, validation_status, is_synthetic, ST_SetSRID(ST_PointOnSurface(geom), 4326)::geometry(Point, 4326) AS geom FROM {infraViewName} WHERE geom IS NOT NULL",
                         GeometryType.Point
                     ),
                     (
