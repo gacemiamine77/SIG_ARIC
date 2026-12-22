@@ -64,91 +64,117 @@
         <button id="SigAric_Btn_ShowDockPane"
                 caption="Panneau SIG-ARIC"
                 className="Buttons.ShowDockPaneButton"
-                loadOnClick="true">
+                loadOnClick="true"
+                smallImage="Images/ShowDockPane16.png"
+                largeImage="Images/ShowDockPane32.png">
           <tooltip heading="Ouvrir le panneau SIG-ARIC">Affiche le tableau de bord complet (réseau, traçage, création/validation de dépendances, simulation, slider de cascade, audit et historique).</tooltip>
         </button>
 
         <button id="SigAric_Btn_CheckHealth"
                 caption="Tester API"
                 className="Buttons.CheckHealthButton"
-                loadOnClick="true">
+                loadOnClick="true"
+                smallImage="Images/CheckHealth16.png"
+                largeImage="Images/CheckHealth32.png">
           <tooltip heading="Tester la connexion SIG-ARIC">Vérifie la disponibilité de l’API REST SIG-ARIC et le mode actif (DEMO / PROD).</tooltip>
         </button>
 
         <button id="SigAric_Btn_LoadLayers"
                 caption="Couches Enterprise"
                 className="Buttons.LoadEnterpriseLayersButton"
-                loadOnClick="true">
+                loadOnClick="true"
+                smallImage="Images/LoadLayers16.png"
+                largeImage="Images/LoadLayers32.png">
           <tooltip heading="Charger couches SIG-ARIC">Ajoute les services ArcGIS Enterprise (ou vues PostGIS spatial.vw_arcgis_*) à la carte active.</tooltip>
         </button>
 
         <button id="SigAric_Btn_DrawNetwork"
                 caption="Afficher réseau"
                 className="Buttons.DrawNetworkOverlayButton"
-                loadOnClick="true">
+                loadOnClick="true"
+                smallImage="Images/DrawNetwork16.png"
+                largeImage="Images/DrawNetwork32.png">
           <tooltip heading="Projeter le réseau sur la carte">Affiche tous les liens d’interdépendance colorés par nature directement sur la carte active.</tooltip>
         </button>
 
         <tool id="SigAric_Tool_Identify"
               caption="Identifier"
               className="Tools.SigAricIdentifyTool"
-              loadOnClick="true">
+              loadOnClick="true"
+              smallImage="Images/Identify16.png"
+              largeImage="Images/Identify32.png">
           <tooltip heading="Identifier un objet SIG-ARIC">Cliquez sur un point ou un lien projeté par SIG-ARIC sur la carte pour afficher ses informations détaillées.</tooltip>
         </tool>
 
         <button id="SigAric_Btn_TraceUpstream"
                 caption="Tracer amont"
                 className="Buttons.TraceUpstreamButton"
-                loadOnClick="true">
+                loadOnClick="true"
+                smallImage="Images/TraceUpstream16.png"
+                largeImage="Images/TraceUpstream32.png">
           <tooltip heading="Tracer les fournisseurs amont">Identifie et surligne sur la carte tous les services dont dépend l’actif sélectionné.</tooltip>
         </button>
 
         <button id="SigAric_Btn_TraceDownstream"
                 caption="Tracer aval"
                 className="Buttons.TraceDownstreamButton"
-                loadOnClick="true">
+                loadOnClick="true"
+                smallImage="Images/TraceDownstream16.png"
+                largeImage="Images/TraceDownstream32.png">
           <tooltip heading="Tracer les impacts aval">Identifie et surligne sur la carte la chaîne de services dépendant de l’actif sélectionné (avec détection de cycles).</tooltip>
         </button>
 
         <button id="SigAric_Btn_ClearOverlays"
                 caption="Effacer calques"
                 className="Buttons.ClearOverlaysButton"
-                loadOnClick="true">
+                loadOnClick="true"
+                smallImage="Images/ClearOverlays16.png"
+                largeImage="Images/ClearOverlays32.png">
           <tooltip heading="Nettoyer la carte">Efface les tracés et cascades graphiques projetés par SIG-ARIC.</tooltip>
         </button>
 
         <button id="SigAric_Btn_SimulateSelected"
                 caption="Simuler sélection"
                 className="Buttons.SimulateSelectedButton"
-                loadOnClick="true">
+                loadOnClick="true"
+                smallImage="Images/SimulateSelected16.png"
+                largeImage="Images/SimulateSelected32.png">
           <tooltip heading="Simuler une panne et tracer la cascade">Lance une simulation déterministe (24 h + scénario renforcé) sur l’infrastructure sélectionnée et projette la cascade sur la carte.</tooltip>
         </button>
 
         <button id="SigAric_Btn_OpenWeb"
                 caption="Ouvrir Web"
                 className="Buttons.OpenWebPortalButton"
-                loadOnClick="true">
+                loadOnClick="true"
+                smallImage="Images/OpenWeb16.png"
+                largeImage="Images/OpenWeb32.png">
           <tooltip heading="Ouvrir SIG-ARIC Web">Ouvre la plateforme web autonome dans le navigateur par défaut.</tooltip>
         </button>
 
         <button id="SigAric_Btn_ValidateSelected"
                 caption="Valider actif"
                 className="Buttons.ValidateSelectedButton"
-                loadOnClick="true">
+                loadOnClick="true"
+                smallImage="Images/ValidateSelected16.png"
+                largeImage="Images/ValidateSelected32.png">
           <tooltip heading="Valider l’infrastructure">Passe le statut de validation à VALIDATED via l’API (action tracée dans l’audit).</tooltip>
         </button>
 
         <button id="SigAric_Btn_RejectSelected"
                 caption="Rejeter actif"
                 className="Buttons.RejectSelectedButton"
-                loadOnClick="true">
+                loadOnClick="true"
+                smallImage="Images/RejectSelected16.png"
+                largeImage="Images/RejectSelected32.png">
           <tooltip heading="Rejeter l’infrastructure">Passe le statut de validation à REJECTED via l’API (action tracée dans l’audit).</tooltip>
         </button>
 
         <button id="SigAric_Btn_ExportReport"
                 caption="Rapport (.md)"
                 className="Buttons.ExportLastReportButton"
-                loadOnClick="true">
+                loadOnClick="true"
+                smallImage="Images/ExportReport16.png"
+                largeImage="Images/ExportReport32.png">
           <tooltip heading="Exporter le rapport décisionnel">Télécharge le rapport Markdown filigrané de la dernière simulation exécutée depuis ArcGIS Pro.</tooltip>
         </button>
       </controls>

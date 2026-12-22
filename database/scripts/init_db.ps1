@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Initialise complètement une base PostgreSQL / PostGIS SIG-ARIC depuis une base vide ou inexistante.
 .DESCRIPTION
@@ -45,8 +45,8 @@ if ($psqlCmd) {
 }
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
-Write-Host "SIG-ARIC — Initialisation PostgreSQL/PostGIS" -ForegroundColor Cyan
-Write-Host "  Serveur : $DbHost`:$Port | Utilisateur : $User | Base : $DbName"
+Write-Host "SIG-ARIC - Initialisation PostgreSQL/PostGIS" -ForegroundColor Cyan
+Write-Host "  Serveur : ${DbHost}:${Port} | Utilisateur : $User | Base : $DbName"
 Write-Host "  psql    : $psql"
 Write-Host ""
 
@@ -67,15 +67,15 @@ try {
     $existsQuery = "SELECT 1 FROM pg_database WHERE datname = '$DbName';"
     $exists = & $psql -h $DbHost -p $Port -U $User -d postgres -tAc $existsQuery
     if ($LASTEXITCODE -ne 0) {
-        throw "Impossible de se connecter au serveur PostgreSQL ($DbHost`:$Port)."
+        throw "Impossible de se connecter au serveur PostgreSQL (${DbHost}:${Port})."
     }
 
-    if ($exists.Trim() -ne "1") {
+    if (("$exists").Trim() -ne "1") {
         Write-Host "[1/5] Création de la base '$DbName' (UTF8)..." -ForegroundColor Yellow
         & $psql -h $DbHost -p $Port -U $User -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE `"$DbName`" ENCODING 'UTF8';"
         if ($LASTEXITCODE -ne 0) { throw "Échec lors de la création de la base '$DbName'." }
     } else {
-        Write-Host "[1/5] Base '$DbName' déjà existante — poursuite de l'initialisation." -ForegroundColor Green
+        Write-Host "[1/5] Base '$DbName' déjà existante - poursuite de l'initialisation." -ForegroundColor Green
     }
 
     # Liste ordonnée des scripts SQL à exécuter

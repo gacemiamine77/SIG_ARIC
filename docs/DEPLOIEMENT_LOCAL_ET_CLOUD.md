@@ -102,7 +102,7 @@ Vous pouvez installer PostgreSQL + PostGIS **directement sur votre machine** san
    ```
 4. Importer des données réelles (GeoJSON, CSV, Shapefile ou GeoPackage) :
    ```bash
-   pip install psycopg2-binary geopandas pyproj shapely
+   pip install "psycopg[binary]" geopandas pyproj shapely
    python3 database/scripts/import_and_update.py --input mes_actifs.geojson --dry-run
    python3 database/scripts/import_and_update.py --input mes_actifs.geojson
    ```
