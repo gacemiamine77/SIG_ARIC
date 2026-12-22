@@ -166,14 +166,26 @@ BEGIN
 END;
 $$;
 
--- Vérification SRID EPSG:4326
+-- Vérification SRID EPSG:4326 (compatible geom, overlap_geom, affected_geom ou TG_ARGV[0])
 CREATE OR REPLACE FUNCTION spatial.enforce_wgs84()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
+DECLARE
+    v_col TEXT := COALESCE(
+        NULLIF(TG_ARGV[0], ''),
+        CASE
+            WHEN TG_TABLE_SCHEMA = 'assessment' AND TG_TABLE_NAME = 'exposure_assessments' THEN 'overlap_geom'
+            WHEN TG_TABLE_SCHEMA = 'simulation' AND TG_TABLE_NAME = 'scenario_events' THEN 'affected_geom'
+            ELSE 'geom'
+        END
+    );
+    v_geom geometry;
 BEGIN
-    IF NEW.geom IS NOT NULL AND ST_SRID(NEW.geom) <> 4326 THEN
-        RAISE EXCEPTION 'La géométrie doit être stockée en EPSG:4326 (reçu: %).', ST_SRID(NEW.geom);
+    EXECUTE format('SELECT ($1).%I', v_col) INTO v_geom USING NEW;
+    IF v_geom IS NOT NULL AND ST_SRID(v_geom) <> 4326 THEN
+        RAISE EXCEPTION 'La géométrie (%.%) doit être stockée en EPSG:4326 (reçu: %).',
+            TG_TABLE_NAME, v_col, ST_SRID(v_geom);
     END IF;
     RETURN NEW;
 END;

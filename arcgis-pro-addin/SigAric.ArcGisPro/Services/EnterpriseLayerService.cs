@@ -1,6 +1,8 @@
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
+using ArcGIS.Core.Data;
+using ArcGIS.Core.Geometry;
 using ArcGIS.Desktop.Framework.Threading.Tasks;
 using ArcGIS.Desktop.Mapping;
 using SigAric.ArcGisPro.Models;
@@ -8,7 +10,8 @@ using SigAric.ArcGisPro.Models;
 namespace SigAric.ArcGisPro.Services;
 
 /// <summary>
-/// Charge la configuration locale non secrète et ajoute les couches ArcGIS Enterprise / PostGIS
+/// Charge la configuration locale non secrète et ajoute les couches réelles
+/// ArcGIS Enterprise (FeatureServer) et/ou PostgreSQL/PostGIS (.sde en lecture seule)
 /// à la carte active dans ArcGIS Pro.
 /// </summary>
 public sealed class EnterpriseLayerService
@@ -43,62 +46,155 @@ public sealed class EnterpriseLayerService
     public async Task<int> LoadLayersAsync(AddInConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
+        var loc = SigAricLocalization.Instance;
 
-        var layerUrls = new List<(string Name, Uri Uri)>();
+        var layerUrls = new List<(string Name, Uri Uri, string[] Aliases)>();
         if (TryCreateHttpUri(config.EnterpriseInfrastructuresServiceUrl, out var infraUri))
         {
-            layerUrls.Add(("SIG-ARIC Infrastructures", infraUri));
+            layerUrls.Add((
+                loc.T("SIG-ARIC Infrastructures", "SIG-ARIC البنيات التحتية"),
+                infraUri,
+                ["SIG-ARIC Infrastructures", "SIG-ARIC البنيات التحتية"]));
         }
 
         if (TryCreateHttpUri(config.EnterpriseDependenciesServiceUrl, out var depsUri))
         {
-            layerUrls.Add(("SIG-ARIC Dépendances", depsUri));
+            layerUrls.Add((
+                loc.T("SIG-ARIC Dépendances", "SIG-ARIC الترابطات"),
+                depsUri,
+                ["SIG-ARIC Dépendances", "SIG-ARIC الترابطات"]));
         }
 
-        if (layerUrls.Count == 0)
+        var hasSdeFile = !string.IsNullOrWhiteSpace(config.DefaultSdeConnectionFilePath)
+                         && File.Exists(config.DefaultSdeConnectionFilePath.Trim());
+
+        if (layerUrls.Count == 0 && !hasSdeFile)
         {
-            throw new InvalidOperationException(
-                "Aucune URL de service ArcGIS Enterprise n’est configurée. " +
-                $"Copiez le modèle vers {UserConfigPath} et renseignez EnterpriseInfrastructuresServiceUrl / EnterpriseDependenciesServiceUrl " +
-                "(ou ajoutez une couche PostGIS directe via un fichier .sde en lecture seule).");
+            throw new InvalidOperationException(loc.T(
+                $"Aucune source réelle n’est configurée. Copiez le modèle vers {UserConfigPath} et renseignez soit DefaultSdeConnectionFilePath (fichier .sde PostgreSQL/PostGIS lecture seule), soit EnterpriseInfrastructuresServiceUrl / EnterpriseDependenciesServiceUrl.",
+                $"لم يتم ضبط أي مصدر بيانات فعلي. انسخ ملف الإعداد إلى {UserConfigPath} وأدخل DefaultSdeConnectionFilePath (ملف .sde لقاعدة PostgreSQL/PostGIS للقراءة فقط) أو روابط خدمات ArcGIS Enterprise."));
         }
 
         var activeMap = MapView.Active?.Map
-            ?? throw new InvalidOperationException("Ouvrez une carte 2D/3D active dans ArcGIS Pro avant de charger les couches SIG-ARIC.");
+            ?? throw new InvalidOperationException(loc.T(
+                "Ouvrez une carte 2D/3D active dans ArcGIS Pro avant de charger les couches SIG-ARIC.",
+                "يرجى فتح خريطة نشطة ثنائية أو ثلاثية الأبعاد في ArcGIS Pro قبل تحميل الطبقات."));
 
         var addedCount = 0;
+        var skippedCount = 0;
+        var errors = new List<string>();
+
         await QueuedTask.Run(() =>
         {
-            foreach (var (name, uri) in layerUrls)
-            {
-                var parameters = new LayerCreationParams(uri)
-                {
-                    Name = name,
-                    IsVisible = true
-                };
+            var existingLayers = activeMap.GetLayersAsFlattenedList()
+                .OfType<FeatureLayer>()
+                .ToList();
 
-                var layer = LayerFactory.Instance.CreateLayer<FeatureLayer>(parameters, activeMap);
-                if (layer is not null)
+            FeatureLayer? FindExistingLayer(params string[] candidateNames) =>
+                existingLayers.FirstOrDefault(l =>
+                    candidateNames.Any(n => string.Equals(l.Name, n, StringComparison.OrdinalIgnoreCase)));
+
+            // 1. Services ArcGIS Enterprise (FeatureServer / MapServer)
+            foreach (var (name, uri, aliases) in layerUrls)
+            {
+                try
                 {
-                    addedCount++;
+                    var existing = FindExistingLayer(aliases);
+                    if (existing is not null)
+                    {
+                        existing.SetVisibility(true);
+                        skippedCount++;
+                        continue;
+                    }
+
+                    var parameters = new LayerCreationParams(uri)
+                    {
+                        Name = name,
+                        IsVisible = true
+                    };
+
+                    var layer = LayerFactory.Instance.CreateLayer<FeatureLayer>(parameters, activeMap);
+                    if (layer is not null)
+                    {
+                        existingLayers.Add(layer);
+                        addedCount++;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"{name}: {ex.Message}");
                 }
             }
 
-            // Option directe PostGIS en lecture seule via fichier .sde (sans mot de passe stocké dans l'add-in) :
-            // if (!string.IsNullOrWhiteSpace(config.DefaultSdeConnectionFilePath) && File.Exists(config.DefaultSdeConnectionFilePath))
-            // {
-            //     var sdeUri = new Uri(config.DefaultSdeConnectionFilePath);
-            //     using var datastore = new Database(new DatabaseConnectionFile(sdeUri));
-            //     var queryDescription = datastore.GetQueryDescription(
-            //         "SELECT objectid, id, code, name, sector_code, wilaya_code, geom FROM spatial.vw_arcgis_infrastructures_n0_n1",
-            //         "sigaric_infrastructures_n0_n1");
-            //     var table = datastore.OpenQueryClass("sigaric_infrastructures_n0_n1", queryDescription);
-            //     if (table is FeatureClass featureClass)
-            //     {
-            //         LayerFactory.Instance.CreateLayer(new FeatureLayerCreationParams(featureClass), activeMap);
-            //     }
-            // }
+            // 2. Couches réelles PostgreSQL / PostGIS via fichier de connexion .sde (aucun mot de passe dans l'add-in)
+            if (hasSdeFile)
+            {
+                var sdePath = config.DefaultSdeConnectionFilePath.Trim();
+                using var datastore = new Database(new DatabaseConnectionFile(new Uri(sdePath)));
+
+                var pgViews = new (string QueryName, string LayerName, string[] Aliases, string Sql, GeometryType ShapeType)[]
+                {
+                    (
+                        "sigaric_infrastructures_n0_n1",
+                        loc.T("SIG-ARIC Infrastructures (PostGIS)", "SIG-ARIC البنيات التحتية (PostGIS)"),
+                        ["SIG-ARIC Infrastructures (PostGIS)", "SIG-ARIC البنيات التحتية (PostGIS)"],
+                        "SELECT objectid, id, code, name, sector_code, sector_name, color_hex, wilaya_code, wilaya_name, commune_code, commune_name, classification, validation_status, is_synthetic, ST_SetSRID(ST_PointOnSurface(geom), 4326)::geometry(Point, 4326) AS geom FROM spatial.vw_arcgis_infrastructures_n0_n1 WHERE geom IS NOT NULL",
+                        GeometryType.Point
+                    ),
+                    (
+                        "sigaric_dependency_links",
+                        loc.T("SIG-ARIC Dépendances (PostGIS)", "SIG-ARIC الترابطات (PostGIS)"),
+                        ["SIG-ARIC Dépendances (PostGIS)", "SIG-ARIC الترابطات (PostGIS)"],
+                        "SELECT objectid, id, upstream_code, upstream_name, downstream_code, downstream_name, nature, intensity, threshold, autonomy_hours, validation_status, is_synthetic, ST_SetSRID(geom, 4326)::geometry(LineString, 4326) AS geom FROM spatial.vw_arcgis_dependency_links WHERE geom IS NOT NULL",
+                        GeometryType.Polyline
+                    )
+                };
+
+                foreach (var view in pgViews)
+                {
+                    try
+                    {
+                        var existing = FindExistingLayer(view.Aliases);
+                        if (existing is not null)
+                        {
+                            existing.SetVisibility(true);
+                            skippedCount++;
+                            continue;
+                        }
+
+                        using var queryDescription = datastore.GetQueryDescription(view.Sql, view.QueryName);
+                        queryDescription.SetObjectIDFields("objectid");
+                        queryDescription.SetShapeType(view.ShapeType);
+                        queryDescription.SetSRID("4326");
+                        queryDescription.SetSpatialReference(SpatialReferences.WGS84);
+                        using var table = datastore.OpenTable(queryDescription);
+                        if (table is FeatureClass featureClass)
+                        {
+                            var flParams = new FeatureLayerCreationParams(featureClass)
+                            {
+                                Name = view.LayerName,
+                                IsVisible = true
+                            };
+                            var layer = LayerFactory.Instance.CreateLayer<FeatureLayer>(flParams, activeMap);
+                            if (layer is not null)
+                            {
+                                existingLayers.Add(layer);
+                                addedCount++;
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Add($"{view.QueryName}: {ex.Message}");
+                    }
+                }
+            }
         }).ConfigureAwait(false);
+
+        if (addedCount == 0 && skippedCount == 0 && errors.Count > 0)
+        {
+            throw new InvalidOperationException(string.Join("\n", errors));
+        }
 
         return addedCount;
     }

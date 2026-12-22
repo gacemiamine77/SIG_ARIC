@@ -84,6 +84,9 @@ BEGIN
     EXECUTE format('GRANT CONNECT ON DATABASE %I TO sigaric_arcgis_ro', current_database());
 END
 $$;
+GRANT USAGE ON SCHEMA public TO sigaric_arcgis_ro;
+GRANT SELECT ON public.spatial_ref_sys TO sigaric_arcgis_ro;
+GRANT SELECT ON public.geometry_columns TO sigaric_arcgis_ro;
 GRANT USAGE ON SCHEMA spatial TO sigaric_arcgis_ro;
 GRANT SELECT ON spatial.vw_arcgis_infrastructures_n0_n1 TO sigaric_arcgis_ro;
 GRANT SELECT ON spatial.vw_arcgis_dependency_links TO sigaric_arcgis_ro;

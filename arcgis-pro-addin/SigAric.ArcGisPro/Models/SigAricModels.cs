@@ -75,6 +75,9 @@ public sealed class ReferenceResponse
 
     [JsonPropertyName("services")]
     public List<ServiceSummary> Services { get; set; } = new();
+
+    [JsonPropertyName("defaultWeights")]
+    public ResilienceWeights? DefaultWeights { get; set; }
 }
 
 public sealed class ServiceSummary
@@ -168,11 +171,45 @@ public sealed class InfrastructureRecord
     [JsonPropertyName("redacted")]
     public bool Redacted { get; set; }
 
+    [JsonPropertyName("quality")]
+    public DataQualityInfo? Quality { get; set; }
+
     public bool HasCoordinates => LonLat is { Length: >= 2 }
         && double.IsFinite(LonLat[0]) && double.IsFinite(LonLat[1]);
 
     public double Lon => HasCoordinates ? LonLat[0] : 0;
     public double Lat => HasCoordinates ? LonLat[1] : 0;
+    public double QualityPercent => Quality is null ? 0 : Quality.Overall * 100.0;
+}
+
+public sealed class DataQualityInfo
+{
+    [JsonPropertyName("overall")]
+    public double Overall { get; set; }
+}
+
+public sealed class CreateInfrastructureRequest
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("sectorCode")]
+    public string SectorCode { get; set; } = "ENE";
+
+    [JsonPropertyName("wilayaCode")]
+    public string WilayaCode { get; set; } = "16";
+
+    [JsonPropertyName("lon")]
+    public double Lon { get; set; }
+
+    [JsonPropertyName("lat")]
+    public double Lat { get; set; }
+
+    [JsonPropertyName("classification")]
+    public string Classification { get; set; } = "N1_RESTRICTED";
+
+    [JsonPropertyName("autonomyHours")]
+    public double AutonomyHours { get; set; } = 6;
 }
 
 public sealed class DependenciesResponse
@@ -183,11 +220,26 @@ public sealed class DependenciesResponse
     [JsonPropertyName("metrics")]
     public List<NetworkNodeMetric> Metrics { get; set; } = new();
 
+    [JsonPropertyName("matrix")]
+    public CouplingMatrixData? Matrix { get; set; }
+
     [JsonPropertyName("cycleServiceIds")]
     public List<string> CycleServiceIds { get; set; } = new();
 
     [JsonPropertyName("isSynthetic")]
     public bool IsSynthetic { get; set; }
+}
+
+public sealed class CouplingMatrixData
+{
+    [JsonPropertyName("sectors")]
+    public List<string> Sectors { get; set; } = new();
+
+    [JsonPropertyName("values")]
+    public List<List<double>> Values { get; set; } = new();
+
+    [JsonPropertyName("counts")]
+    public List<List<int>> Counts { get; set; } = new();
 }
 
 public sealed class ServiceDependency
@@ -341,6 +393,36 @@ public sealed class SimulationRunRequest
 
     [JsonPropertyName("compareReinforced")]
     public bool CompareReinforced { get; set; } = true;
+
+    [JsonPropertyName("weights")]
+    public ResilienceWeights? Weights { get; set; }
+}
+
+public sealed class ResilienceWeights
+{
+    [JsonPropertyName("robustness")]
+    public double Robustness { get; set; } = 0.16;
+
+    [JsonPropertyName("redundancy")]
+    public double Redundancy { get; set; } = 0.12;
+
+    [JsonPropertyName("adaptability")]
+    public double Adaptability { get; set; } = 0.12;
+
+    [JsonPropertyName("substitutability")]
+    public double Substitutability { get; set; } = 0.12;
+
+    [JsonPropertyName("continuity")]
+    public double Continuity { get; set; } = 0.16;
+
+    [JsonPropertyName("recovery")]
+    public double Recovery { get; set; } = 0.12;
+
+    [JsonPropertyName("accessibility")]
+    public double Accessibility { get; set; } = 0.10;
+
+    [JsonPropertyName("temporalPerformance")]
+    public double TemporalPerformance { get; set; } = 0.10;
 }
 
 public sealed class SimulationApiResponse
@@ -674,4 +756,145 @@ public sealed class TraceResult
     public List<TraceNodeItem> Nodes { get; set; } = new();
     public List<ServiceDependency> Edges { get; set; } = new();
     public HashSet<string> CycleServiceIds { get; set; } = new();
+}
+
+public sealed class ContinuityMeasuresResponse
+{
+    [JsonPropertyName("items")]
+    public List<ContinuityMeasure> Items { get; set; } = new();
+}
+
+public sealed class ContinuityMeasure
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("code")]
+    public string Code { get; set; } = string.Empty;
+
+    [JsonPropertyName("title")]
+    public string Title { get; set; } = string.Empty;
+
+    [JsonPropertyName("sectorCode")]
+    public string SectorCode { get; set; } = string.Empty;
+
+    [JsonPropertyName("wilayaCode")]
+    public string WilayaCode { get; set; } = string.Empty;
+
+    [JsonPropertyName("targetInfraCode")]
+    public string TargetInfraCode { get; set; } = string.Empty;
+
+    [JsonPropertyName("measureType")]
+    public string MeasureType { get; set; } = string.Empty;
+
+    [JsonPropertyName("autonomyGainHours")]
+    public double AutonomyGainHours { get; set; }
+
+    [JsonPropertyName("estimatedCostMDzd")]
+    public double EstimatedCostMDzd { get; set; }
+
+    [JsonPropertyName("status")]
+    public string Status { get; set; } = "PROPOSED";
+
+    [JsonPropertyName("notes")]
+    public string Notes { get; set; } = string.Empty;
+}
+
+public sealed class ImportInfrastructuresRequest
+{
+    [JsonPropertyName("format")]
+    public string Format { get; set; } = "geojson";
+
+    [JsonPropertyName("content")]
+    public string Content { get; set; } = string.Empty;
+
+    [JsonPropertyName("dryRun")]
+    public bool DryRun { get; set; } = true;
+
+    [JsonPropertyName("sourceLabel")]
+    public string SourceLabel { get; set; } = "ARCGIS-PRO";
+
+    [JsonPropertyName("markAsReal")]
+    public bool MarkAsReal { get; set; }
+}
+
+public sealed class ImportValidationError
+{
+    [JsonPropertyName("row")]
+    public int Row { get; set; }
+
+    [JsonPropertyName("reason")]
+    public string Reason { get; set; } = string.Empty;
+}
+
+public sealed class ImportBatchResponse
+{
+    [JsonPropertyName("dryRun")]
+    public bool DryRun { get; set; }
+
+    [JsonPropertyName("totalRows")]
+    public int TotalRows { get; set; }
+
+    [JsonPropertyName("validCount")]
+    public int ValidCount { get; set; }
+
+    [JsonPropertyName("rejectedCount")]
+    public int RejectedCount { get; set; }
+
+    [JsonPropertyName("insertedCount")]
+    public int InsertedCount { get; set; }
+
+    [JsonPropertyName("checksumSha256")]
+    public string ChecksumSha256 { get; set; } = string.Empty;
+
+    [JsonPropertyName("errors")]
+    public List<ImportValidationError> Errors { get; set; } = new();
+}
+
+public sealed class WmsLayersResponse
+{
+    [JsonPropertyName("items")]
+    public List<ExternalWmsLayer> Items { get; set; } = new();
+}
+
+public sealed class ExternalWmsLayer
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("baseUrl")]
+    public string BaseUrl { get; set; } = string.Empty;
+
+    [JsonPropertyName("layerName")]
+    public string LayerName { get; set; } = string.Empty;
+
+    [JsonPropertyName("version")]
+    public string Version { get; set; } = "1.1.1";
+
+    [JsonPropertyName("opacity")]
+    public double Opacity { get; set; } = 0.75;
+
+    [JsonPropertyName("isGeoServer")]
+    public bool IsGeoServer { get; set; }
+}
+
+public sealed class CreateWmsLayerRequest
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("baseUrl")]
+    public string BaseUrl { get; set; } = string.Empty;
+
+    [JsonPropertyName("layerName")]
+    public string LayerName { get; set; } = string.Empty;
+
+    [JsonPropertyName("version")]
+    public string Version { get; set; } = "1.1.1";
+
+    [JsonPropertyName("opacity")]
+    public double Opacity { get; set; } = 0.75;
 }

@@ -29,6 +29,7 @@
           <button refID="SigAric_Btn_CheckHealth" size="middle" />
           <button refID="SigAric_Btn_LoadLayers" size="middle" />
           <button refID="SigAric_Btn_DrawNetwork" size="large" />
+          <tool refID="SigAric_Tool_Identify" size="large" />
         </group>
 
         <group id="SigAric_Group_Tracing" caption="Traçage Dépendances" appearsOnAddInTab="false">
@@ -87,6 +88,13 @@
                 loadOnClick="true">
           <tooltip heading="Projeter le réseau sur la carte">Affiche tous les liens d’interdépendance colorés par nature directement sur la carte active.</tooltip>
         </button>
+
+        <tool id="SigAric_Tool_Identify"
+              caption="Identifier"
+              className="Tools.SigAricIdentifyTool"
+              loadOnClick="true">
+          <tooltip heading="Identifier un objet SIG-ARIC">Cliquez sur un point ou un lien projeté par SIG-ARIC sur la carte pour afficher ses informations détaillées.</tooltip>
+        </tool>
 
         <button id="SigAric_Btn_TraceUpstream"
                 caption="Tracer amont"

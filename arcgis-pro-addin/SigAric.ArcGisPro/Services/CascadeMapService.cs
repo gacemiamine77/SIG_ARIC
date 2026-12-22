@@ -13,7 +13,12 @@ namespace SigAric.ArcGisPro.Services;
 /// </summary>
 public sealed class CascadeMapService : IDisposable
 {
+    private sealed record HitPoint(double Lon, double Lat, string Title, string Details);
+    private sealed record HitLine(double Lon1, double Lat1, double Lon2, double Lat2, string Title, string Details);
+
     private readonly List<IDisposable> _activeOverlays = new();
+    private readonly List<HitPoint> _hitPoints = new();
+    private readonly List<HitLine> _hitLines = new();
     private readonly object _sync = new();
 
     public void ClearOverlays()
@@ -32,7 +37,89 @@ public sealed class CascadeMapService : IDisposable
                 }
             }
             _activeOverlays.Clear();
+            _hitPoints.Clear();
+            _hitLines.Clear();
         }
+    }
+
+    public (string Title, string Details)? IdentifyAt(double lon, double lat, double toleranceDeg)
+    {
+        List<HitPoint> pointsSnapshot;
+        List<HitLine> linesSnapshot;
+        lock (_sync)
+        {
+            if (_hitPoints.Count == 0 && _hitLines.Count == 0)
+                return null;
+
+            pointsSnapshot = [.. _hitPoints];
+            linesSnapshot = [.. _hitLines];
+        }
+
+        // Priorité aux points (infrastructures / services)
+        HitPoint? bestPoint = null;
+        var bestPointDist = toleranceDeg;
+        foreach (var p in pointsSnapshot)
+        {
+            var dx = p.Lon - lon;
+            var dy = p.Lat - lat;
+            var dist = Math.Sqrt(dx * dx + dy * dy);
+            if (dist <= bestPointDist)
+            {
+                bestPointDist = dist;
+                bestPoint = p;
+            }
+        }
+
+        if (bestPoint is not null)
+            return (bestPoint.Title, bestPoint.Details);
+
+        // Sinon recherche du lien (dépendance / cascade) le plus proche
+        HitLine? bestLine = null;
+        var bestLineDist = toleranceDeg;
+        foreach (var l in linesSnapshot)
+        {
+            var dist = DistancePointToSegment(lon, lat, l.Lon1, l.Lat1, l.Lon2, l.Lat2);
+            if (dist <= bestLineDist)
+            {
+                bestLineDist = dist;
+                bestLine = l;
+            }
+        }
+
+        return bestLine is not null ? (bestLine.Title, bestLine.Details) : null;
+    }
+
+    private void RegisterHitPoint(double lon, double lat, string title, string details)
+    {
+        lock (_sync)
+        {
+            _hitPoints.Add(new HitPoint(lon, lat, title, details));
+        }
+    }
+
+    private void RegisterHitLine(double lon1, double lat1, double lon2, double lat2, string title, string details)
+    {
+        lock (_sync)
+        {
+            _hitLines.Add(new HitLine(lon1, lat1, lon2, lat2, title, details));
+        }
+    }
+
+    private static double DistancePointToSegment(
+        double px, double py,
+        double x1, double y1,
+        double x2, double y2)
+    {
+        var dx = x2 - x1;
+        var dy = y2 - y1;
+        var lenSq = dx * dx + dy * dy;
+        if (lenSq <= 1e-12)
+            return Math.Sqrt((px - x1) * (px - x1) + (py - y1) * (py - y1));
+
+        var t = Math.Clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0.0, 1.0);
+        var projX = x1 + t * dx;
+        var projY = y1 + t * dy;
+        return Math.Sqrt((px - projX) * (px - projX) + (py - projY) * (py - projY));
     }
 
     public async Task<int> DrawDependencyNetworkAsync(
@@ -54,6 +141,11 @@ public sealed class CascadeMapService : IDisposable
 
         var drawn = 0;
         var extentPts = new List<MapPoint>();
+
+        var svcById = services.ToDictionary(s => s.Id, StringComparer.OrdinalIgnoreCase);
+        var svcByInfra = services
+            .GroupBy(s => s.InfrastructureId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
         await QueuedTask.Run(() =>
         {
@@ -81,6 +173,17 @@ public sealed class CascadeMapService : IDisposable
                 extentPts.Add(p2);
 
                 AddLineOverlay(mapView, p1, p2, color, width, lineStyle);
+                var upCode = svcById.TryGetValue(edge.UpstreamServiceId, out var us) ? us.Code : edge.UpstreamServiceId;
+                var downCode = svcById.TryGetValue(edge.DownstreamServiceId, out var ds) ? ds.Code : edge.DownstreamServiceId;
+                RegisterHitLine(
+                    from.Lon, from.Lat, to.Lon, to.Lat,
+                    $"Lien : {upCode} → {downCode}",
+                    $"Nature : {DependencyTraceService.FormatNatureFr(edge.Nature)}\n" +
+                    $"Intensité : {edge.Intensity * 100:F0} % · Seuil : {edge.Threshold * 100:F0} %\n" +
+                    $"Autonomie tampon : {edge.AutonomyHours:F1} h\n" +
+                    $"Statut : {edge.ValidationStatus}\n" +
+                    (string.IsNullOrWhiteSpace(edge.Rationale) ? string.Empty : $"Justification : {edge.Rationale}\n") +
+                    "Source : API SIG-ARIC");
                 drawn++;
             }
 
@@ -96,6 +199,23 @@ public sealed class CascadeMapService : IDisposable
                 AddPointOverlay(mapView, pt, sectorColor, isHighlightInfra ? 15 : 9,
                     isHighlightInfra ? ColorFactory.Instance.CreateRGBColor(250, 204, 21) : ColorFactory.Instance.WhiteRGB,
                     isHighlightInfra ? 2.5 : 1.0);
+
+                var linkedServices = svcByInfra.TryGetValue(infra.Id, out var list) && list.Count > 0
+                    ? string.Join(", ", list.Select(s => $"{s.Code} ({s.Name})"))
+                    : "Aucun service référencé";
+                var qualityText = infra.Quality is null ? "N/A" : $"{infra.QualityPercent:F0} %";
+                RegisterHitPoint(
+                    infra.Lon, infra.Lat,
+                    $"{infra.Code} — {infra.Name}",
+                    $"Secteur : {infra.SectorCode} · Wilaya : {infra.WilayaCode}" +
+                    (string.IsNullOrWhiteSpace(infra.CommuneName) ? string.Empty : $" ({infra.CommuneName})") + "\n" +
+                    $"Classification : {infra.Classification}\n" +
+                    $"Statut validation : {infra.ValidationStatus}\n" +
+                    $"État : {infra.CurrentState} · Perf. : {infra.PerformanceRatio * 100:F0} %\n" +
+                    $"Qualité des données : {qualityText}\n" +
+                    $"Coordonnées : {infra.Lat:F5}, {infra.Lon:F5}\n" +
+                    $"Services : {linkedServices}\n" +
+                    $"Type de donnée : {(infra.IsSynthetic ? "Synthétique (pilote)" : "Réelle")}");
             }
         }).ConfigureAwait(false);
 
@@ -119,6 +239,8 @@ public sealed class CascadeMapService : IDisposable
         var extentPts = new List<MapPoint>();
         var drawnEdges = 0;
         var isDownstream = trace.Direction == TraceDirection.Downstream;
+
+        var svcById = services.ToDictionary(s => s.Id, StringComparer.OrdinalIgnoreCase);
 
         await QueuedTask.Run(() =>
         {
@@ -149,6 +271,14 @@ public sealed class CascadeMapService : IDisposable
                     isCycle ? cycleEdgeColor : baseEdgeColor,
                     Math.Clamp(2.0 + edge.Intensity * 2.8, 2.0, 5.2),
                     isCycle ? SimpleLineStyle.Dash : SimpleLineStyle.Solid);
+                var upCode = svcById.TryGetValue(edge.UpstreamServiceId, out var us) ? us.Code : edge.UpstreamServiceId;
+                var downCode = svcById.TryGetValue(edge.DownstreamServiceId, out var ds) ? ds.Code : edge.DownstreamServiceId;
+                RegisterHitLine(
+                    from.Lon, from.Lat, to.Lon, to.Lat,
+                    $"Traçage : {upCode} → {downCode}",
+                    $"Nature : {DependencyTraceService.FormatNatureFr(edge.Nature)}\n" +
+                    $"Intensité : {edge.Intensity * 100:F0} % · Autonomie : {edge.AutonomyHours:F1} h\n" +
+                    $"Cycle détecté : {(isCycle ? "Oui" : "Non")}");
                 drawnEdges++;
             }
 
@@ -181,6 +311,16 @@ public sealed class CascadeMapService : IDisposable
                     var size = Math.Max(8, 14 - node.Depth * 1.1);
                     AddPointOverlay(mapView, pt, fill, size, ColorFactory.Instance.WhiteRGB, 1.5);
                 }
+
+                RegisterHitPoint(
+                    coord.Lon, coord.Lat,
+                    $"{node.ServiceCode} — {node.ServiceName}",
+                    $"Origine du traçage : {trace.OriginServiceCode}\n" +
+                    $"Direction : {(isDownstream ? "Aval (impacts)" : "Amont (fournisseurs)")}\n" +
+                    $"Profondeur : niveau {node.Depth}\n" +
+                    $"Secteur : {node.SectorCode} · Wilaya : {node.WilayaCode}\n" +
+                    $"Poids cumulé : {node.CumulativeWeight * 100:F0} %\n" +
+                    $"Impliqué dans un cycle : {(node.IsCycle ? "Oui" : "Non")}");
             }
 
             // Assure la présence du point d'origine si aucun lien n'est tracé.
@@ -190,6 +330,10 @@ public sealed class CascadeMapService : IDisposable
                 extentPts.Add(pt);
                 AddPointOverlay(mapView, pt, ColorFactory.Instance.CreateRGBColor(220, 38, 38), 16,
                     ColorFactory.Instance.CreateRGBColor(254, 240, 138), 3.0);
+                RegisterHitPoint(
+                    originCoord.Lon, originCoord.Lat,
+                    $"{trace.OriginServiceCode} (origine)",
+                    "Aucun lien rattaché dans la direction sélectionnée.");
             }
         }).ConfigureAwait(false);
 
@@ -244,6 +388,14 @@ public sealed class CascadeMapService : IDisposable
                 var width = step.BufferDepleted ? 3.8 : 2.4;
                 var style = step.BufferDepleted ? SimpleLineStyle.Solid : SimpleLineStyle.Dash;
                 AddLineOverlay(mapView, p1, p2, color, width, style);
+                RegisterHitLine(
+                    from.Lon, from.Lat, to.Lon, to.Lat,
+                    $"Cascade étape {step.StepIndex} : {step.UpstreamServiceCode} → {step.DownstreamServiceCode}",
+                    $"Nature : {DependencyTraceService.FormatNatureFr(step.DependencyNature)}\n" +
+                    $"Instant : t + {step.ElapsedMin} min · Profondeur : {step.CascadeDepth}\n" +
+                    $"Performance : {step.PerformanceBefore * 100:F0} % → {step.PerformanceAfter * 100:F0} %\n" +
+                    $"Tampon épuisé : {(step.BufferDepleted ? "Oui (propagation directe)" : "Non (amortie)")}\n" +
+                    (string.IsNullOrWhiteSpace(step.Explanation) ? string.Empty : $"Explication : {step.Explanation}"));
                 drawnLinks++;
             }
 
@@ -295,6 +447,16 @@ public sealed class CascadeMapService : IDisposable
                 }
 
                 AddPointOverlay(mapView, pt, fill, size, outline, outlineWidth);
+                RegisterHitPoint(
+                    coord.Lon, coord.Lat,
+                    $"{svc.ServiceCode} — {svc.ServiceName}",
+                    $"Secteur : {svc.SectorCode} · Wilaya : {svc.WilayaCode}\n" +
+                    $"Performance minimale : {svc.MinPerformancePercent:F0} % (seuil vital : {svc.VitalThresholdPercent:F0} %)\n" +
+                    $"Seuil vital franchi : {(svc.BreachedVitalThreshold ? "OUI (ALERTE)" : "Non")}\n" +
+                    $"Durée sous seuil vital : {svc.TimeBelowVitalMin} min\n" +
+                    $"Population desservie : {svc.ServedPopulation:N0}\n" +
+                    $"Atténuation : {svc.MitigationLabel}\n" +
+                    $"Certitude : {svc.ImpactCertainty}");
             }
         }).ConfigureAwait(false);
 
@@ -357,7 +519,7 @@ public sealed class CascadeMapService : IDisposable
             Symbol = symbol.MakeSymbolReference()
         };
 
-        var handle = mapView.AddOverlay(graphic);
+        var handle = mapView.AddOverlay(graphic, referenceScale: -1);
         lock (_sync)
         {
             _activeOverlays.Add(handle);
@@ -390,7 +552,7 @@ public sealed class CascadeMapService : IDisposable
             Symbol = symbol.MakeSymbolReference()
         };
 
-        var handle = mapView.AddOverlay(graphic);
+        var handle = mapView.AddOverlay(graphic, referenceScale: -1);
         lock (_sync)
         {
             _activeOverlays.Add(handle);

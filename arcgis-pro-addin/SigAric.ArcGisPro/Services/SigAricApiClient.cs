@@ -168,6 +168,93 @@ public sealed class SigAricApiClient : IDisposable
         return await ReadJsonOrThrowAsync<AuditLogsResponse>(response, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<InfrastructureRecord> CreateInfrastructureAsync(
+        CreateInfrastructureRequest payload,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        using var request = CreateRequest(HttpMethod.Post, "infrastructures");
+        request.Content = CreateJsonContent(payload);
+        using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        return await ReadJsonOrThrowAsync<InfrastructureRecord>(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ImportBatchResponse> ImportInfrastructuresAsync(
+        ImportInfrastructuresRequest payload,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        using var request = CreateRequest(HttpMethod.Post, "import/infrastructures");
+        request.Content = CreateJsonContent(payload);
+        using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        return await ReadJsonOrThrowAsync<ImportBatchResponse>(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<string> ExportGeoJsonAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Get, "export/geojson");
+        using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+            throw await BuildApiExceptionAsync(response, cancellationToken).ConfigureAwait(false);
+
+        return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ContinuityMeasuresResponse> GetContinuityMeasuresAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Get, "continuity-measures");
+        using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        return await ReadJsonOrThrowAsync<ContinuityMeasuresResponse>(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ContinuityMeasure> UpdateContinuityMeasureStatusAsync(
+        string measureId,
+        string status,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(measureId))
+            throw new ArgumentException("Identifiant de mesure manquant.", nameof(measureId));
+
+        if (status is not ("PROPOSED" or "APPROVED" or "IN_PROGRESS" or "DEPLOYED"))
+            throw new ArgumentException("Statut de mesure non pris en charge.", nameof(status));
+
+        var escapedId = Uri.EscapeDataString(measureId.Trim());
+        using var request = CreateRequest(HttpMethod.Patch, $"continuity-measures/{escapedId}");
+        request.Content = CreateJsonContent(new ValidationStatusRequest { Status = status });
+        using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        return await ReadJsonOrThrowAsync<ContinuityMeasure>(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<WmsLayersResponse> GetWmsLayersAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Get, "gis/layers");
+        using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        return await ReadJsonOrThrowAsync<WmsLayersResponse>(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<ExternalWmsLayer> RegisterWmsLayerAsync(
+        CreateWmsLayerRequest payload,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        using var request = CreateRequest(HttpMethod.Post, "gis/layers");
+        request.Content = CreateJsonContent(payload);
+        using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        return await ReadJsonOrThrowAsync<ExternalWmsLayer>(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task DeleteWmsLayerAsync(string layerId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(layerId))
+            throw new ArgumentException("Identifiant de couche manquant.", nameof(layerId));
+
+        var escapedId = Uri.EscapeDataString(layerId.Trim());
+        using var request = CreateRequest(HttpMethod.Delete, $"gis/layers/{escapedId}");
+        using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+            throw await BuildApiExceptionAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<string> ExportDecisionReportMarkdownAsync(
         string runId,
         CancellationToken cancellationToken = default)

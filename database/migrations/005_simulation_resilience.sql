@@ -226,6 +226,6 @@ CREATE TRIGGER trg_scenarios_updated BEFORE UPDATE ON simulation.scenarios
 
 DROP TRIGGER IF EXISTS trg_scenario_events_srid ON simulation.scenario_events;
 CREATE TRIGGER trg_scenario_events_srid BEFORE INSERT OR UPDATE ON simulation.scenario_events
-    FOR EACH ROW EXECUTE FUNCTION spatial.enforce_wgs84();
+    FOR EACH ROW EXECUTE FUNCTION spatial.enforce_wgs84('affected_geom');
 
 COMMIT;

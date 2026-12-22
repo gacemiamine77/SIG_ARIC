@@ -9,8 +9,16 @@
     <RootNamespace>SigAric.ArcGisPro</RootNamespace>
     <AssemblyName>SigAric.ArcGisPro</AssemblyName>
     <Platforms>x64</Platforms>
+    <PackageType>Addin</PackageType>
+    <PackageAction>BuildDefault</PackageAction>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <ArcGISProInstallationPath Condition="'$(ArcGISProInstallationPath)' == ''">C:\Program Files\ArcGIS\Pro</ArcGISProInstallationPath>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <_EsriTargetsPath Condition="Exists('$(ArcGISProInstallationPath)\bin\Esri.ProApp.SDK.Desktop.targets')">$(ArcGISProInstallationPath)\bin\Esri.ProApp.SDK.Desktop.targets</_EsriTargetsPath>
+    <_EsriTargetsPath Condition="'$(_EsriTargetsPath)' == '' AND Exists('$(MSBuildExtensionsPath)\Esri\ArcGISPro\Esri.ProApp.SDK.Desktop.targets')">$(MSBuildExtensionsPath)\Esri\ArcGISPro\Esri.ProApp.SDK.Desktop.targets</_EsriTargetsPath>
+    <_EsriTargetsPath Condition="'$(_EsriTargetsPath)' == '' AND Exists('$(MSBuildExtensionsPath)\Esri\ProApp\SDK\Esri.ProApp.SDK.Desktop.targets')">$(MSBuildExtensionsPath)\Esri\ProApp\SDK\Esri.ProApp.SDK.Desktop.targets</_EsriTargetsPath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -38,8 +46,33 @@
       <HintPath>$(ArcGISProInstallationPath)\bin\Extensions\Mapping\ArcGIS.Desktop.Mapping.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="ArcGIS.Desktop.Extensions">
+      <HintPath>$(ArcGISProInstallationPath)\bin\Extensions\DesktopExtensions\ArcGIS.Desktop.Extensions.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
   </ItemGroup>
 
-  <!-- Utiliser le package Esri officiel dans Visual Studio pour générer automatiquement le .esriAddinX -->
-  <Import Project="$(ArcGISProInstallationPath)\bin\Esri.ProApp.SDK.Desktop.targets" Condition="Exists('$(ArcGISProInstallationPath)\bin\Esri.ProApp.SDK.Desktop.targets')" />
+  <!-- Targets officielles Esri (si présentes dans l'installation ArcGIS Pro ou MSBuildExtensionsPath) -->
+  <Import Project="$(_EsriTargetsPath)" Condition="'$(_EsriTargetsPath)' != ''" />
+
+  <!-- Repli automatique MSBuild : garantit la présence de SigAric.ArcGisPro.esriAddinX à côté de la DLL -->
+  <Target Name="PackageSigAricAddInX" AfterTargets="Build">
+    <PropertyGroup>
+      <_AddInStageDir>$(IntermediateOutputPath)addin_stage\</_AddInStageDir>
+      <_AddInOutputFile>$(TargetDir)$(AssemblyName).esriAddinX</_AddInOutputFile>
+    </PropertyGroup>
+    <Message Importance="high" Text="SIG-ARIC — Targets Esri détectées : $(_EsriTargetsPath)" Condition="'$(_EsriTargetsPath)' != ''" />
+    <Message Importance="high" Text="SIG-ARIC — Targets Esri non trouvées ; empaquetage automatique activé." Condition="'$(_EsriTargetsPath)' == ''" />
+    <Message Importance="high" Text="SIG-ARIC — Paquet déjà généré par Esri : $(_AddInOutputFile)" Condition="Exists('$(_AddInOutputFile)')" />
+    <ItemGroup Condition="!Exists('$(_AddInOutputFile)')">
+      <_AddInBinaries Include="$(TargetDir)*.dll;$(TargetDir)*.pdb;$(TargetDir)*.deps.json" Exclude="$(TargetDir)ArcGIS.*.dll" />
+    </ItemGroup>
+    <RemoveDir Directories="$(_AddInStageDir)" Condition="!Exists('$(_AddInOutputFile)')" />
+    <MakeDir Directories="$(_AddInStageDir)Install\Config" Condition="!Exists('$(_AddInOutputFile)')" />
+    <Copy SourceFiles="$(ProjectDir)Config.daml" DestinationFiles="$(_AddInStageDir)Config.daml" Condition="!Exists('$(_AddInOutputFile)')" />
+    <Copy SourceFiles="@(_AddInBinaries)" DestinationFolder="$(_AddInStageDir)Install\" Condition="!Exists('$(_AddInOutputFile)')" />
+    <Copy SourceFiles="$(ProjectDir)Config\sigaric-addin.example.json" DestinationFiles="$(_AddInStageDir)Install\Config\sigaric-addin.example.json" Condition="!Exists('$(_AddInOutputFile)') AND Exists('$(ProjectDir)Config\sigaric-addin.example.json')" />
+    <ZipDirectory SourceDirectory="$(_AddInStageDir)" DestinationFile="$(_AddInOutputFile)" Overwrite="true" Condition="!Exists('$(_AddInOutputFile)')" />
+    <Message Importance="high" Text="SIG-ARIC Add-in généré : $(_AddInOutputFile)" Condition="Exists('$(_AddInOutputFile)')" />
+  </Target>
 </Project>

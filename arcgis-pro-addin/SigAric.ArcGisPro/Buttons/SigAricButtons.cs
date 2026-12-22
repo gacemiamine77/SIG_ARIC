@@ -68,7 +68,7 @@ internal static class SelectionHelper
         var fields = row.GetFields();
         foreach (var candidate in candidateNames)
         {
-            var index = fields.FindIndex(f => f.Name.Equals(candidate, StringComparison.OrdinalIgnoreCase));
+            var index = FindFieldIndex(fields, candidate);
             if (index >= 0)
             {
                 var value = row[index];
@@ -82,6 +82,17 @@ internal static class SelectionHelper
         }
 
         return null;
+    }
+
+    private static int FindFieldIndex(IReadOnlyList<Field> fields, string fieldName)
+    {
+        for (var i = 0; i < fields.Count; i++)
+        {
+            if (fields[i].Name.Equals(fieldName, StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+
+        return -1;
     }
 }
 
@@ -136,9 +147,14 @@ public sealed class LoadEnterpriseLayersButton : Button
                 .LoadLayersAsync(SigAricModule.Current.Config)
                 .ConfigureAwait(true);
 
+            var loc = SigAricLocalization.Instance;
+            var msg = count > 0
+                ? loc.T($"{count} couche(s) SIG-ARIC ajoutée(s) à la carte active.", $"تمت إضافة {count} طبقة إلى الخريطة النشطة.")
+                : loc.T("Les couches SIG-ARIC sont déjà présentes dans la carte (aucun doublon ajouté).", "طبقات SIG-ARIC موجودة مسبقًا في الخريطة (لم تتم إضافة مكررات).");
+
             ProMessageBox.Show(
-                $"{count} couche(s) SIG-ARIC ajoutée(s) à la carte active.",
-                "SIG-ARIC — Couches chargées",
+                msg,
+                loc.T("SIG-ARIC — Couches chargées", "SIG-ARIC — تحميل الطبقات"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
         }

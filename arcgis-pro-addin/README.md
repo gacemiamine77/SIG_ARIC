@@ -103,10 +103,12 @@ Ce dossier fournit l’architecture technique, le contrat d’API, le script SQL
 - `sql/arcgis_enterprise_setup.sql` — Rôle PostgreSQL lecture seule et vues dédiées ArcGIS Pro / Enterprise avec `objectid` entier stable.
 - `SigAric.ArcGisPro/` — Projet C# (.NET 8 / WPF) prêt à ouvrir dans Visual Studio 2022 :
   - **Ruban `SIG-ARIC`** : ouverture du panneau ancrable, test d’API, chargement des couches Enterprise, affichage du réseau complet sur la carte, traçage amont/aval depuis l’actif sélectionné, effacement des calques, simulation 24 h avec projection de cascade, validation/rejet d’actif et export du rapport Markdown filigrané.
-  - **Panneau ancrable (`UI/SigAricDockPane.xaml`, 5 onglets)** :
-    1. **Réseau** : contexte rôle/wilaya DEMO, synchronisation API, couches Enterprise et filtre des liens par nature.
-    2. **Dépendances** : traçage amont (fournisseurs) et aval (impacts) avec détection de cycles, liste des liens, validation/rejet et formulaire de création (`POST /api/v1/dependencies`).
-    3. **Simulation** : paramétrage complet (9 types de perturbation, durée, dégradation, horizon, secours, substitutions, comparaison renforcée), indicateurs KPI, alertes vitales non masquées, 8 dimensions de résilience, **curseur temporel de lecture de cascade sur la carte**, zoom par service et export `.md`.
-    4. **Actifs & Audit** : recherche/zoom/validation d’infrastructures et consultation du journal d’audit.
-    5. **Historique** : rechargement d’une simulation passée directement sur la carte.
+  - **Panneau ancrable (`UI/SigAricDockPane.xaml`, 7 onglets — parité complète Web)** :
+    1. **Tableau** : indicateurs KPI (infrastructures, services, liens, boucles, qualité moyenne, mesures de continuité, badge synthétique/réel) et barres de répartition par secteur et par wilaya.
+    2. **Réseau** : contexte rôle/wilaya DEMO, synchronisation API, couches Enterprise, filtre des liens par nature et registre de **couches WMS / GeoServer externes**.
+    3. **Dépendances** : traçage amont (fournisseurs) et aval (impacts) avec détection de cycles, **matrice de couplage inter-secteurs**, liste des liens, validation/rejet et formulaire de création (`POST /api/v1/dependencies`).
+    4. **Simulation** : paramétrage complet (9 types de perturbation, durée, dégradation, horizon, secours, substitutions, comparaison renforcée), **pondérations personnalisées des 8 dimensions**, **courbe graphique `Q(t)`** (repères 80 % / 50 %), indicateurs KPI, alertes vitales non masquées, 8 dimensions, **curseur temporel de lecture de cascade sur la carte**, zoom par service et export `.md`.
+    5. **Continuité** : consultation des mesures de continuité (`GET /api/v1/continuity-measures`) et mise à jour du cycle de vie (`PROPOSED` → `APPROVED` → `IN_PROGRESS` → `DEPLOYED`).
+    6. **Actifs** : recherche/zoom/validation d’infrastructures, **création manuelle d’infrastructure**, **import CSV / GeoJSON contrôlé (dry-run + commit)**, **export GeoJSON filigrané** et journal d’audit récent.
+    7. **Historique** : rechargement d’une simulation passée directement sur la carte.
   - **Services** : `SigAricApiClient.cs` (API REST complète), `DependencyTraceService.cs` (traçage BFS + cycles), `CascadeMapService.cs` (overlays graphiques officiels `MapView.Active.AddOverlay`), `EnterpriseLayerService.cs` (services Enterprise & `.sde` PostGIS).

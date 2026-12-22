@@ -171,6 +171,6 @@ CREATE TRIGGER trg_svc_deps_updated BEFORE UPDATE ON network.service_dependencie
 
 DROP TRIGGER IF EXISTS trg_exposure_srid ON assessment.exposure_assessments;
 CREATE TRIGGER trg_exposure_srid BEFORE INSERT OR UPDATE ON assessment.exposure_assessments
-    FOR EACH ROW EXECUTE FUNCTION spatial.enforce_wgs84();
+    FOR EACH ROW EXECUTE FUNCTION spatial.enforce_wgs84('overlap_geom');
 
 COMMIT;
