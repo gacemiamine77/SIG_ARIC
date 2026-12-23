@@ -1,7 +1,22 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 export type AppLang = 'fr' | 'ar';
-export type AppTheme = 'light' | 'dark';
+export type AppTheme = 'light' | 'dark' | 'ocean' | 'terracotta' | 'terracotta_dark' | 'emerald';
+
+export const APP_THEMES: Array<{
+  id: AppTheme;
+  labelFr: string;
+  labelAr: string;
+  swatchPrimary: string;
+  swatchBg: string;
+}> = [
+  { id: 'light', labelFr: 'Clair', labelAr: 'فاتح', swatchPrimary: '#1E40AF', swatchBg: '#F4F6F9' },
+  { id: 'dark', labelFr: 'Sombre', labelAr: 'داكن', swatchPrimary: '#60A5FA', swatchBg: '#0B1120' },
+  { id: 'ocean', labelFr: 'Océan', labelAr: 'محيطي', swatchPrimary: '#0E7490', swatchBg: '#EBF5F9' },
+  { id: 'terracotta', labelFr: 'Terracotta', labelAr: 'تيراكوتا', swatchPrimary: '#C2410C', swatchBg: '#FAF2EB' },
+  { id: 'terracotta_dark', labelFr: 'Terracotta foncé', labelAr: 'تيراكوتا داكن', swatchPrimary: '#9A3412', swatchBg: '#EBD5C2' },
+  { id: 'emerald', labelFr: 'Émeraude', labelAr: 'زمردي', swatchPrimary: '#047857', swatchBg: '#EDF7F2' },
+];
 
 export const SECTOR_NAMES_AR: Record<string, string> = {
   ENE: 'الطاقة الكهربائية',
@@ -22,6 +37,7 @@ export const WILAYA_NAMES_AR: Record<string, string> = {
   '16': 'الجزائر',
   '09': 'البليدة',
   '35': 'بومرداس',
+  '31': 'وهران',
 };
 
 interface UiStrings {
@@ -96,7 +112,7 @@ const FR_STRINGS: UiStrings = {
   pilotWilayas: 'Alger (16) · Blida (09) · Boumerdès (35)',
   syntheticOnly: 'Données exclusivement synthétiques',
   configureSim: 'Configurer simulation',
-  wilayasCount: '3 wilayas',
+  wilayasCount: '4 wilayas',
   loadingRef: 'Chargement du référentiel SIG-ARIC…',
   dataUnavailable: 'Données indisponibles.',
   langSwitchLabel: 'العربية',
@@ -109,7 +125,7 @@ const FR_STRINGS: UiStrings = {
     sim: 'Simulation',
     resilience: 'Résilience',
     inventory: 'Référentiel',
-    governance: 'Gouvernance',
+    governance: 'Administration',
   },
   dashboard: {
     title: 'Tableau de bord territorial',
@@ -173,7 +189,7 @@ const AR_STRINGS: UiStrings = {
   pilotWilayas: 'الجزائر (16) · البليدة (09) · بومرداس (35)',
   syntheticOnly: 'بيانات اصطناعية للعرض فقط',
   configureSim: 'إعداد المحاكاة',
-  wilayasCount: '3 ولايات',
+  wilayasCount: '4 ولايات',
   loadingRef: 'جاري تحميل المرجع الجغرافي SIG-ARIC…',
   dataUnavailable: 'البيانات غير متاحة.',
   langSwitchLabel: 'Français',
@@ -184,9 +200,9 @@ const AR_STRINGS: UiStrings = {
     map: 'الخريطة المركزية',
     deps: 'الترابطات',
     sim: 'المحاكاة',
-    resilience: 'المرونة',
+    resilience: 'الصمود',
     inventory: 'المرجع الوطني',
-    governance: 'الحوكمة',
+    governance: 'الإدارة',
   },
   dashboard: {
     title: 'لوحة القيادة الإقليمية',
@@ -196,14 +212,14 @@ const AR_STRINGS: UiStrings = {
     sectorsCovered: 'قطاعات مغطاة',
     kpiQuality: 'متوسط جودة البيانات',
     qualitySub: 'الاكتمال · الدقة · التناسق',
-    kpiResilience: 'مؤشر المرونة النشط',
+    kpiResilience: 'مؤشر الصمود النشط',
     reinforcedLabel: 'معزّز',
     awaitingSim: 'في انتظار المحاكاة',
     kpiMeasures: 'تدابير الاستمرارية',
     autonomyGainSub: 'استقلالية إضافية مستهدفة',
     unmaskedAlerts: 'تنبيه(ات) حرجة غير مُقنّعة',
     estRecovery: 'مدة الاستعادة المقدّرة',
-    analyzeResilience: 'تحليل المرونة',
+    analyzeResilience: 'تحليل الصمود',
     sectorChart: 'توزيع المنشآت حسب القطاع (12 قطاعًا)',
     sensitivityClass: 'تصنيف الحساسية',
     registryState: 'حالة المرجع',
@@ -253,7 +269,7 @@ interface UiContextValue {
   setTheme: (theme: AppTheme) => void;
   toggleTheme: () => void;
   sectorName: (code: string, fallback: string) => string;
-  wilayaName: (code: string, fallback: string) => string;
+  wilayaName: (code: string, fallback: string, nameAr?: string) => string;
 }
 
 const UiContext = createContext<UiContextValue | null>(null);
@@ -268,7 +284,17 @@ function readStoredLang(): AppLang {
 
 function readStoredTheme(): AppTheme {
   try {
-    return localStorage.getItem('sigaric_theme') === 'dark' ? 'dark' : 'light';
+    const val = localStorage.getItem('sigaric_theme');
+    if (
+      val === 'dark' ||
+      val === 'ocean' ||
+      val === 'terracotta' ||
+      val === 'terracotta_dark' ||
+      val === 'emerald'
+    ) {
+      return val;
+    }
+    return 'light';
   } catch {
     return 'light';
   }
@@ -289,6 +315,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   useEffect(() => {
+    document.documentElement.dataset.theme = theme;
     document.documentElement.classList.toggle('dark', theme === 'dark');
     try {
       localStorage.setItem('sigaric_theme', theme);
@@ -309,8 +336,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
       toggleTheme: () => setThemeState((th) => (th === 'light' ? 'dark' : 'light')),
       sectorName: (code: string, fallback: string) =>
         lang === 'ar' ? SECTOR_NAMES_AR[code] ?? fallback : fallback,
-      wilayaName: (code: string, fallback: string) =>
-        lang === 'ar' ? WILAYA_NAMES_AR[code] ?? fallback : fallback,
+      wilayaName: (code: string, fallback: string, nameAr?: string) =>
+        lang === 'ar' ? nameAr || WILAYA_NAMES_AR[code] || fallback : fallback,
     }),
     [lang, theme],
   );

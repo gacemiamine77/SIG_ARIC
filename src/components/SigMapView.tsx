@@ -11,13 +11,21 @@ import Feature from 'ol/Feature';
 import Point from 'ol/geom/Point';
 import LineString from 'ol/geom/LineString';
 import Polygon from 'ol/geom/Polygon';
+import MultiPolygon from 'ol/geom/MultiPolygon';
+import Draw from 'ol/interaction/Draw';
 import { fromLonLat, toLonLat } from 'ol/proj';
-import { Circle as CircleStyle, Fill, Stroke, Style, Text } from 'ol/style';
-import { Globe, Layers, LocateFixed, Trash2, X } from 'lucide-react';
+import { Circle as CircleStyle, Fill, RegularShape, Stroke, Style, Text } from 'ol/style';
+import { ArrowLeftRight, GitBranch, Globe, Layers, LocateFixed, MapPinPlus, Pencil, Play, Trash2, Upload, Waves, X } from 'lucide-react';
+import type { InfrastructureWritePayload } from '../api';
 import { useUi } from '../i18n/UiContext';
+import { extractMultiPolygonFromGeoJson, getMultiPolygonBounds } from '../shared/geoUtils';
 import type {
+  Commune,
   ExternalWmsLayer,
+  HazardZone,
   InfrastructureRecord,
+  MultiPolygonCoords,
+  OperationalState,
   Sector,
   ServiceDependency,
   ServiceRecord,
@@ -26,12 +34,6 @@ import type {
   Wilaya,
 } from '../shared/types';
 
-const NATURE_COLORS: Record<ServiceDependency['nature'], string> = {
-  PHYSICAL: '#1E40AF',
-  DIGITAL_CYBER: '#6D28D9',
-  GEOGRAPHIC: '#0F766E',
-  FUNCTIONAL_ORG: '#B45309',
-};
 
 const NATURE_LABELS: Record<ServiceDependency['nature'], { fr: string; ar: string }> = {
   PHYSICAL: { fr: 'Physique', ar: 'فيزيائي' },
@@ -39,6 +41,84 @@ const NATURE_LABELS: Record<ServiceDependency['nature'], { fr: string; ar: strin
   GEOGRAPHIC: { fr: 'Géographique', ar: 'جغرافي' },
   FUNCTIONAL_ORG: { fr: 'Fonctionnelle / Org.', ar: 'وظيفي / تنظيمي' },
 };
+
+const NATURE_DESCRIPTIONS: Record<ServiceDependency['nature'], { fr: string; ar: string }> = {
+  PHYSICAL: { fr: 'Physique (énergie, eau, gaz)', ar: 'فيزيائي (طاقة، مياه، غاز)' },
+  DIGITAL_CYBER: { fr: 'Numérique / SCADA / Fibre', ar: 'رقمي / SCADA / ألياف بصرية' },
+  GEOGRAPHIC: { fr: 'Géographique (co-localisation)', ar: 'جغرافي (تجاور مكاني)' },
+  FUNCTIONAL_ORG: { fr: 'Fonctionnelle / Organisationnelle', ar: 'وظيفي / تنظيمي' },
+};
+
+const NATURE_STYLES: Record<
+  ServiceDependency['nature'],
+  { color: string; width: number; dash?: number[]; svgDash?: string }
+> = {
+  PHYSICAL: { color: '#1E40AF', width: 2.2 },
+  DIGITAL_CYBER: { color: '#6D28D9', width: 2.1, dash: [8, 5], svgDash: '6 4' },
+  GEOGRAPHIC: { color: '#0F766E', width: 2.3, dash: [2, 5], svgDash: '2 4' },
+  FUNCTIONAL_ORG: { color: '#B45309', width: 2.1, dash: [10, 4, 2, 4], svgDash: '8 3 2 3' },
+};
+
+function buildCouplingLineStyles(
+  start: number[],
+  end: number[],
+  nature: ServiceDependency['nature'],
+  options?: { stressed?: boolean; preview?: boolean },
+): Style[] {
+  const meta = NATURE_STYLES[nature];
+  const color = options?.stressed ? '#B91C1C' : meta.color;
+  const width = options?.stressed ? 3 : options?.preview ? 3 : meta.width;
+  const lineDash = options?.stressed ? undefined : meta.dash;
+  const dx = end[0] - start[0];
+  const dy = end[1] - start[1];
+  const styles: Style[] = [
+    new Style({
+      stroke: new Stroke({
+        color,
+        width,
+        lineDash,
+        lineCap: 'round',
+      }),
+    }),
+  ];
+  if (Math.hypot(dx, dy) > 80) {
+    const rotation = Math.atan2(dy, dx);
+    const ratio = options?.preview ? 0.55 : 0.65;
+    const ax = start[0] + dx * ratio;
+    const ay = start[1] + dy * ratio;
+    styles.push(
+      new Style({
+        geometry: new Point([ax, ay]),
+        image: new RegularShape({
+          points: 3,
+          radius: options?.preview ? 7 : options?.stressed ? 6.5 : 5.5,
+          fill: new Fill({ color }),
+          stroke: new Stroke({ color: '#FFFFFF', width: 1.2 }),
+          rotation: Math.PI / 2 - rotation,
+          rotateWithView: true,
+        }),
+      }),
+    );
+  }
+  return styles;
+}
+
+function buildAnchorRingStyle(color: string, label: string, dashed = false): Style {
+  return new Style({
+    image: new CircleStyle({
+      radius: 14,
+      fill: new Fill({ color: `${color}28` }),
+      stroke: new Stroke({ color, width: 2.5, lineDash: dashed ? [4, 3] : undefined }),
+    }),
+    text: new Text({
+      text: label,
+      offsetY: 22,
+      font: '700 10px sans-serif',
+      fill: new Fill({ color }),
+      stroke: new Stroke({ color: 'rgba(255,255,255,0.95)', width: 3 }),
+    }),
+  });
+}
 
 const CLASS_LABELS: Record<string, { fr: string; ar: string }> = {
   N0_PUBLIC: { fr: 'N0 Public', ar: 'N0 عام' },
@@ -80,6 +160,7 @@ export function SigMapView({
   dependencies,
   sectors,
   wilayas,
+  communes,
   corridors,
   simulation,
   wmsLayers,
@@ -89,12 +170,21 @@ export function SigMapView({
   onWilayaFilter,
   onAddWmsLayer,
   onDeleteWmsLayer,
+  onCreateInfra,
+  onUpdateInfra,
+  onDeleteInfra,
+  onCreateDependency,
+  hazardZone,
+  onHazardZoneChange,
+  drawZoneRequestId,
+  onSimulateHazardZone,
 }: {
   infrastructures: InfrastructureRecord[];
   services: ServiceRecord[];
   dependencies: ServiceDependency[];
   sectors: Sector[];
   wilayas: Wilaya[];
+  communes: Commune[];
   corridors: TransportCorridor[];
   simulation: SimulationRunOutput | null;
   wmsLayers: ExternalWmsLayer[];
@@ -111,6 +201,22 @@ export function SigMapView({
     attribution?: string;
   }) => Promise<void>;
   onDeleteWmsLayer: (id: string) => Promise<void>;
+  onCreateInfra: (payload: InfrastructureWritePayload) => Promise<void | InfrastructureRecord>;
+  onUpdateInfra: (id: string, payload: Partial<InfrastructureWritePayload>) => Promise<void>;
+  onDeleteInfra: (id: string) => Promise<void>;
+  onCreateDependency: (payload: {
+    upstreamServiceId: string;
+    downstreamServiceId: string;
+    nature: string;
+    intensity: number;
+    threshold: number;
+    autonomyHours: number;
+    rationale: string;
+  }) => Promise<void>;
+  hazardZone: HazardZone | null;
+  onHazardZoneChange: (zone: HazardZone | null) => void;
+  drawZoneRequestId?: number;
+  onSimulateHazardZone?: () => void;
 }) {
   const { lang, sectorName, wilayaName } = useUi();
   const ar = lang === 'ar';
@@ -118,11 +224,18 @@ export function SigMapView({
   const mapRef = useRef<Map | null>(null);
   const infraSourceRef = useRef<VectorSource>(new VectorSource());
   const footprintSourceRef = useRef<VectorSource>(new VectorSource());
+  const boundarySourceRef = useRef<VectorSource>(new VectorSource());
+  const hazardSourceRef = useRef<VectorSource>(new VectorSource());
   const depSourceRef = useRef<VectorSource>(new VectorSource());
   const corridorSourceRef = useRef<VectorSource>(new VectorSource());
+  const draftSourceRef = useRef<VectorSource>(new VectorSource());
+  const depDraftSourceRef = useRef<VectorSource>(new VectorSource());
+  const zoneDrawInteractionRef = useRef<Draw | null>(null);
   const mutedBaseLayerRef = useRef<TileLayer<OSM> | null>(null);
   const colorBaseLayerRef = useRef<TileLayer<OSM | XYZ> | null>(null);
   const corridorLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
+  const boundaryLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
+  const hazardLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const depLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const footprintLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const wmsOlLayersRef = useRef<globalThis.Map<string, TileLayer<TileWMS>>>(new globalThis.Map());
@@ -134,6 +247,9 @@ export function SigMapView({
   const [showDeps, setShowDeps] = useState(true);
   const [showCorridors, setShowCorridors] = useState(true);
   const [showFootprints, setShowFootprints] = useState(true);
+  const [showBoundaries, setShowBoundaries] = useState(true);
+  const [drawZoneMode, setDrawZoneMode] = useState(false);
+  const [zoneMsg, setZoneMsg] = useState<string | null>(null);
   const [showWmsPanel, setShowWmsPanel] = useState(false);
   const [wmsHiddenIds, setWmsHiddenIds] = useState<Record<string, boolean>>({});
   const [wmsName, setWmsName] = useState('');
@@ -143,6 +259,152 @@ export function SigMapView({
   const [wmsOpacity, setWmsOpacity] = useState(0.75);
   const [wmsError, setWmsError] = useState<string | null>(null);
   const [cursorLonLat, setCursorLonLat] = useState<[number, number] | null>(null);
+
+  // Interactive click-to-place / edit / delete state
+  const [placementMode, setPlacementMode] = useState(false);
+  const [editingInfraId, setEditingInfraId] = useState<string | null>(null);
+  const [draftLonLat, setDraftLonLat] = useState<[number, number] | null>(null);
+  const [draftName, setDraftName] = useState('');
+  const [draftOwner, setDraftOwner] = useState('');
+  const [draftSector, setDraftSector] = useState('ENE');
+  const [draftWilaya, setDraftWilaya] = useState('16');
+  const [draftCommune, setDraftCommune] = useState('1601');
+  const [draftClass, setDraftClass] = useState('N1_RESTRICTED');
+  const [draftState, setDraftState] = useState<OperationalState>('OPERATIONAL');
+  const [draftAutonomy, setDraftAutonomy] = useState(12);
+  const [drawerBusy, setDrawerBusy] = useState(false);
+  const [drawerMsg, setDrawerMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [mapNotice, setMapNotice] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  // Interactive draw-dependency state
+  const [drawDepMode, setDrawDepMode] = useState(false);
+  const [depSourceInfraId, setDepSourceInfraId] = useState<string | null>(null);
+  const [depTargetInfraId, setDepTargetInfraId] = useState<string | null>(null);
+  const [depUpstreamServiceId, setDepUpstreamServiceId] = useState('');
+  const [depDownstreamServiceId, setDepDownstreamServiceId] = useState('');
+  const [depNature, setDepNature] = useState<ServiceDependency['nature']>('PHYSICAL');
+  const [depIntensity, setDepIntensity] = useState(0.8);
+  const [depThreshold, setDepThreshold] = useState(0.6);
+  const [depAutonomyHours, setDepAutonomyHours] = useState(6);
+  const [depRationale, setDepRationale] = useState('');
+  const [depBusy, setDepBusy] = useState(false);
+  const [depMsg, setDepMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const pickActiveRef = useRef(false);
+  const drawDepActiveRef = useRef(false);
+  const drawZoneActiveRef = useRef(false);
+  const depSourceIdRef = useRef<string | null>(null);
+  const depTargetIdRef = useRef<string | null>(null);
+  const depNatureRef = useRef<ServiceDependency['nature']>('PHYSICAL');
+  const hoverCoordRef = useRef<number[] | null>(null);
+  const hoverSnapIdRef = useRef<string | null>(null);
+  const infrastructuresRef = useRef<InfrastructureRecord[]>(infrastructures);
+  const pendingFitAllRef = useRef(false);
+  const prevInfraRef = useRef<InfrastructureRecord[]>(infrastructures);
+  const communesRef = useRef<Commune[]>(communes);
+  const wilayasRef = useRef<Wilaya[]>(wilayas);
+  const arRef = useRef(ar);
+  const lastHazardFitRef = useRef<string>('');
+  const lastDrawReqRef = useRef<number>(drawZoneRequestId ?? 0);
+  const onHazardZoneChangeRef = useRef(onHazardZoneChange);
+  useEffect(() => {
+    onHazardZoneChangeRef.current = onHazardZoneChange;
+  }, [onHazardZoneChange]);
+  useEffect(() => {
+    pickActiveRef.current = placementMode || editingInfraId !== null;
+  }, [placementMode, editingInfraId]);
+  useEffect(() => {
+    drawZoneActiveRef.current = drawZoneMode;
+  }, [drawZoneMode]);
+  useEffect(() => {
+    drawDepActiveRef.current = drawDepMode;
+    depSourceIdRef.current = depSourceInfraId;
+    depTargetIdRef.current = depTargetInfraId;
+    depNatureRef.current = depNature;
+    infrastructuresRef.current = infrastructures;
+    arRef.current = ar;
+  }, [drawDepMode, depSourceInfraId, depTargetInfraId, depNature, infrastructures, ar]);
+  useEffect(() => {
+    communesRef.current = communes;
+    wilayasRef.current = wilayas;
+  }, [communes, wilayas]);
+
+  const paintDepDraftPreview = (hoverCoord?: number[] | null, snapTargetId?: string | null) => {
+    const src = depDraftSourceRef.current;
+    src.clear();
+    if (!drawDepActiveRef.current) return;
+    const allInfras = infrastructuresRef.current;
+    const nature = depNatureRef.current;
+    const color = NATURE_STYLES[nature].color;
+    const upInfra = depSourceIdRef.current ? allInfras.find((i) => i.id === depSourceIdRef.current) ?? null : null;
+    const fixedDownInfra = depTargetIdRef.current ? allInfras.find((i) => i.id === depTargetIdRef.current) ?? null : null;
+    const snapDownInfra =
+      !fixedDownInfra && snapTargetId && snapTargetId !== upInfra?.id
+        ? allInfras.find((i) => i.id === snapTargetId) ?? null
+        : null;
+
+    if (upInfra) {
+      const start = fromLonLat(upInfra.lonLat);
+      const end = fixedDownInfra
+        ? fromLonLat(fixedDownInfra.lonLat)
+        : snapDownInfra
+          ? fromLonLat(snapDownInfra.lonLat)
+          : hoverCoord ?? null;
+
+      if (end) {
+        const line = new Feature({ geometry: new LineString([start, end]) });
+        line.setStyle(buildCouplingLineStyles(start, end, nature, { preview: true }));
+        src.addFeature(line);
+      }
+
+      const startMark = new Feature({ geometry: new Point(start) });
+      startMark.setStyle(buildAnchorRingStyle(color, arRef.current ? 'المنبع' : 'Source', false));
+      src.addFeature(startMark);
+
+      if (fixedDownInfra || snapDownInfra) {
+        const targetInfra = fixedDownInfra ?? snapDownInfra!;
+        const endPt = fromLonLat(targetInfra.lonLat);
+        const endMark = new Feature({ geometry: new Point(endPt) });
+        endMark.setStyle(
+          buildAnchorRingStyle(color, arRef.current ? 'المصب' : 'Cible', !fixedDownInfra),
+        );
+        src.addFeature(endMark);
+      }
+    } else if (snapTargetId) {
+      const hoverInfra = allInfras.find((i) => i.id === snapTargetId);
+      if (hoverInfra) {
+        const pt = new Feature({ geometry: new Point(fromLonLat(hoverInfra.lonLat)) });
+        pt.setStyle(buildAnchorRingStyle(color, arRef.current ? 'انقر للبدء' : 'Départ', true));
+        src.addFeature(pt);
+      }
+    }
+  };
+
+  const nearestLocation = (lon: number, lat: number) => {
+    let bestCommune: Commune | null = null;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const c of communesRef.current) {
+      const d = (c.centerLonLat[0] - lon) ** 2 + (c.centerLonLat[1] - lat) ** 2;
+      if (d < bestDist) {
+        bestDist = d;
+        bestCommune = c;
+      }
+    }
+    if (bestCommune) {
+      return { wilayaCode: bestCommune.wilayaCode, communeCode: bestCommune.code };
+    }
+    let bestWilaya = wilayasRef.current[0];
+    let bestWDist = Number.POSITIVE_INFINITY;
+    for (const w of wilayasRef.current) {
+      const d = (w.centerLonLat[0] - lon) ** 2 + (w.centerLonLat[1] - lat) ** 2;
+      if (d < bestWDist) {
+        bestWDist = d;
+        bestWilaya = w;
+      }
+    }
+    return { wilayaCode: bestWilaya?.code ?? '16', communeCode: '1601' };
+  };
 
   const sectorColorMap = useMemo(
     () => new globalThis.Map(sectors.map((s) => [s.code, s.colorHex])),
@@ -207,18 +469,24 @@ export function SigMapView({
     mutedBaseLayerRef.current = mutedBaseLayer;
     colorBaseLayerRef.current = colorBaseLayer;
 
+    const boundaryLayer = new VectorLayer({ source: boundarySourceRef.current });
     const corridorLayer = new VectorLayer({ source: corridorSourceRef.current });
     const footprintLayer = new VectorLayer({ source: footprintSourceRef.current });
+    const hazardLayer = new VectorLayer({ source: hazardSourceRef.current });
     const depLayer = new VectorLayer({ source: depSourceRef.current });
+    const depDraftLayer = new VectorLayer({ source: depDraftSourceRef.current });
     const infraLayer = new VectorLayer({ source: infraSourceRef.current });
+    const draftLayer = new VectorLayer({ source: draftSourceRef.current });
 
+    boundaryLayerRef.current = boundaryLayer;
+    hazardLayerRef.current = hazardLayer;
     corridorLayerRef.current = corridorLayer;
     footprintLayerRef.current = footprintLayer;
     depLayerRef.current = depLayer;
 
     const map = new Map({
       target: containerRef.current,
-      layers: [mutedBaseLayer, colorBaseLayer, corridorLayer, footprintLayer, depLayer, infraLayer],
+      layers: [mutedBaseLayer, colorBaseLayer, boundaryLayer, corridorLayer, footprintLayer, hazardLayer, depLayer, depDraftLayer, infraLayer, draftLayer],
       view: new View({
         center: fromLonLat([3.13, 36.65]),
         zoom: 10,
@@ -228,18 +496,98 @@ export function SigMapView({
     });
 
     map.on('singleclick', (evt) => {
+      if (drawZoneActiveRef.current) return;
+      const ll = toLonLat(evt.coordinate);
+      const lon = Number(ll[0].toFixed(5));
+      const lat = Number(ll[1].toFixed(5));
+
+      if (drawDepActiveRef.current) {
+        let hitId: string | null = null;
+        map.forEachFeatureAtPixel(
+          evt.pixel,
+          (feature) => {
+            const id = feature.get('infraId');
+            if (id && !hitId) hitId = String(id);
+          },
+          { hitTolerance: 10 },
+        );
+        if (!hitId) return;
+        setDepMsg(null);
+        setMapNotice(null);
+        if (!depSourceIdRef.current) {
+          setDepSourceInfraId(hitId);
+          setDepTargetInfraId(null);
+          return;
+        }
+        if (hitId === depSourceIdRef.current) {
+          setDepMsg({
+            type: 'err',
+            text: arRef.current
+              ? 'اختر منشأة أخرى مختلفة عن المنبع.'
+              : 'Sélectionnez une infrastructure différente de la source.',
+          });
+          return;
+        }
+        setDepTargetInfraId(hitId);
+        return;
+      }
+
+      if (pickActiveRef.current) {
+        setDraftLonLat([lon, lat]);
+        const nearest = nearestLocation(lon, lat);
+        setDraftWilaya(nearest.wilayaCode);
+        setDraftCommune(nearest.communeCode);
+        setDrawerMsg(null);
+        return;
+      }
+
       let found: string | null = null;
-      map.forEachFeatureAtPixel(evt.pixel, (feature) => {
-        const id = feature.get('infraId');
-        if (id && !found) found = String(id);
-      });
-      setSelectedId(found);
+      map.forEachFeatureAtPixel(
+        evt.pixel,
+        (feature) => {
+          const id = feature.get('infraId');
+          if (id && !found) found = String(id);
+        },
+        { hitTolerance: 6 },
+      );
+
+      setConfirmDeleteId(null);
+      setDrawerMsg(null);
+      setMapNotice(null);
+
+      if (found) {
+        setSelectedId(found);
+        return;
+      }
+
+      // Outside placement mode, clicking empty map only clears the current selection.
+      setSelectedId(null);
     });
 
     map.on('pointermove', (evt) => {
-      const hit = map.hasFeatureAtPixel(evt.pixel);
+      if (drawDepActiveRef.current) {
+        let snapId: string | null = null;
+        map.forEachFeatureAtPixel(
+          evt.pixel,
+          (feature) => {
+            const id = feature.get('infraId');
+            if (id && !snapId) snapId = String(id);
+          },
+          { hitTolerance: 10 },
+        );
+        hoverCoordRef.current = evt.coordinate;
+        hoverSnapIdRef.current = snapId;
+        paintDepDraftPreview(evt.coordinate, snapId);
+        const el = map.getTargetElement();
+        if (el) el.style.cursor = snapId ? 'pointer' : 'crosshair';
+        const ll = toLonLat(evt.coordinate);
+        setCursorLonLat([ll[0], ll[1]]);
+        return;
+      }
+
+      const hit = !pickActiveRef.current && map.hasFeatureAtPixel(evt.pixel);
       const el = map.getTargetElement();
-      if (el) el.style.cursor = hit ? 'pointer' : 'crosshair';
+      if (el) el.style.cursor = pickActiveRef.current ? 'crosshair' : hit ? 'pointer' : 'grab';
       const ll = toLonLat(evt.coordinate);
       setCursorLonLat([ll[0], ll[1]]);
     });
@@ -251,6 +599,260 @@ export function SigMapView({
       mapRef.current = null;
     };
   }, []);
+
+  // Draw preview marker when placing a new infrastructure or moving an existing one
+  useEffect(() => {
+    const src = draftSourceRef.current;
+    src.clear();
+    if (!draftLonLat) return;
+    const marker = new Feature({
+      geometry: new Point(fromLonLat(draftLonLat)),
+    });
+    marker.setStyle(
+      new Style({
+        image: new CircleStyle({
+          radius: 11,
+          fill: new Fill({ color: 'rgba(30, 64, 175, 0.32)' }),
+          stroke: new Stroke({ color: '#1E40AF', width: 2.5, lineDash: [4, 3] }),
+        }),
+        text: new Text({
+          text: '+',
+          font: '700 14px sans-serif',
+          fill: new Fill({ color: '#1E40AF' }),
+          offsetY: 1,
+        }),
+      }),
+    );
+    src.addFeature(marker);
+  }, [draftLonLat]);
+
+  // Repaint live dependency drawing preview whenever state or coupling nature changes
+  useEffect(() => {
+    paintDepDraftPreview(hoverCoordRef.current, hoverSnapIdRef.current);
+  }, [drawDepMode, depSourceInfraId, depTargetInfraId, depNature, infrastructures, ar]);
+
+  // Pre-select first service of source/target infrastructures when chosen
+  useEffect(() => {
+    if (!depSourceInfraId) {
+      if (depUpstreamServiceId !== '') setDepUpstreamServiceId('');
+      return;
+    }
+    const candidates = services.filter((s) => s.infrastructureId === depSourceInfraId);
+    if (!candidates.some((s) => s.id === depUpstreamServiceId)) {
+      setDepUpstreamServiceId(candidates[0]?.id ?? '');
+    }
+  }, [depSourceInfraId, services, depUpstreamServiceId]);
+
+  useEffect(() => {
+    if (!depTargetInfraId) {
+      if (depDownstreamServiceId !== '') setDepDownstreamServiceId('');
+      return;
+    }
+    const candidates = services.filter((s) => s.infrastructureId === depTargetInfraId);
+    if (!candidates.some((s) => s.id === depDownstreamServiceId)) {
+      setDepDownstreamServiceId(candidates[0]?.id ?? '');
+    }
+  }, [depTargetInfraId, services, depDownstreamServiceId]);
+
+  // Cancel draw/placement mode on Escape key
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && (drawDepMode || placementMode || drawZoneMode)) {
+        setDrawDepMode(false);
+        setDrawZoneMode(false);
+        setDepSourceInfraId(null);
+        setDepTargetInfraId(null);
+        setDepMsg(null);
+        hoverCoordRef.current = null;
+        hoverSnapIdRef.current = null;
+        depDraftSourceRef.current.clear();
+        setPlacementMode(false);
+        setDraftLonLat(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawDepMode, placementMode, drawZoneMode]);
+
+  // OpenLayers Draw interaction for sketching a catastrophe zone polygon
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (zoneDrawInteractionRef.current) {
+      map.removeInteraction(zoneDrawInteractionRef.current);
+      zoneDrawInteractionRef.current = null;
+    }
+    if (!drawZoneMode) return;
+
+    const draw = new Draw({
+      source: new VectorSource(),
+      type: 'Polygon',
+      style: new Style({
+        fill: new Fill({ color: 'rgba(220, 38, 38, 0.16)' }),
+        stroke: new Stroke({ color: '#DC2626', width: 2.2, lineDash: [6, 4] }),
+        image: new CircleStyle({
+          radius: 4.5,
+          fill: new Fill({ color: '#DC2626' }),
+          stroke: new Stroke({ color: '#FFFFFF', width: 1.5 }),
+        }),
+      }),
+    });
+
+    draw.on('drawend', (evt) => {
+      const geom = evt.feature.getGeometry();
+      if (!(geom instanceof Polygon)) return;
+      const rings = geom.getCoordinates().map((ring) =>
+        ring.map((coord) => {
+          const ll = toLonLat(coord);
+          return [Number(ll[0].toFixed(6)), Number(ll[1].toFixed(6))] as [number, number];
+        }),
+      );
+      const mp: MultiPolygonCoords = [rings];
+      onHazardZoneChangeRef.current({
+        label: arRef.current ? 'منطقة كارثة مرسومة' : 'Zone catastrophe dessinée',
+        source: 'DRAWN',
+        perturbationType: 'EARTHQUAKE',
+        multiPolygon: mp,
+      });
+      setDrawZoneMode(false);
+      setZoneMsg(null);
+      setMapNotice(
+        arRef.current
+          ? 'تم رسم حدود الكارثة — يمكنك تشغيل المحاكاة عليها مباشرة.'
+          : 'Périmètre de catastrophe dessiné — cliquez sur « Simuler cette zone » pour lancer l’analyse.',
+      );
+    });
+
+    map.addInteraction(draw);
+    zoneDrawInteractionRef.current = draw;
+    return () => {
+      map.removeInteraction(draw);
+      zoneDrawInteractionRef.current = null;
+    };
+  }, [drawZoneMode]);
+
+  // Trigger polygon draw mode automatically when routed from SimulationView
+  useEffect(() => {
+    if (drawZoneRequestId && drawZoneRequestId !== lastDrawReqRef.current) {
+      lastDrawReqRef.current = drawZoneRequestId;
+      setPlacementMode(false);
+      setDrawDepMode(false);
+      setSelectedId(null);
+      setDrawZoneMode(true);
+    }
+  }, [drawZoneRequestId]);
+
+  // Render stored administrative boundaries (communes & wilayas)
+  useEffect(() => {
+    const src = boundarySourceRef.current;
+    src.clear();
+    wilayas.forEach((w) => {
+      if (!w.boundary || w.boundary.length === 0) return;
+      const feat = new Feature({
+        geometry: new MultiPolygon(w.boundary.map((poly) => poly.map((ring) => ring.map((pt) => fromLonLat(pt))))),
+      });
+      feat.setStyle(
+        new Style({
+          fill: new Fill({ color: 'rgba(15, 23, 42, 0.025)' }),
+          stroke: new Stroke({ color: 'rgba(30, 64, 175, 0.45)', width: 1.8, lineDash: [8, 5] }),
+        }),
+      );
+      src.addFeature(feat);
+    });
+    communes.forEach((c) => {
+      if (!c.boundary || c.boundary.length === 0) return;
+      const feat = new Feature({
+        geometry: new MultiPolygon(c.boundary.map((poly) => poly.map((ring) => ring.map((pt) => fromLonLat(pt))))),
+      });
+      feat.setStyle(
+        new Style({
+          fill: new Fill({ color: 'rgba(51, 65, 85, 0.04)' }),
+          stroke: new Stroke({ color: 'rgba(71, 85, 105, 0.65)', width: 1.1, lineDash: [3, 3] }),
+          text: new Text({
+            text: ar ? c.nameAr || c.nameFr : c.nameFr,
+            font: '500 10px sans-serif',
+            fill: new Fill({ color: 'rgba(51, 65, 85, 0.85)' }),
+            stroke: new Stroke({ color: 'rgba(255,255,255,0.85)', width: 2.5 }),
+            overflow: false,
+          }),
+        }),
+      );
+      src.addFeature(feat);
+    });
+  }, [wilayas, communes, ar]);
+
+  // Render active catastrophe / hazard zone boundary and auto-fit when newly set
+  useEffect(() => {
+    const src = hazardSourceRef.current;
+    src.clear();
+    if (!hazardZone || !hazardZone.multiPolygon.length) return;
+
+    const isFloodLike =
+      hazardZone.perturbationType === 'FLOOD' ||
+      hazardZone.perturbationType === 'EXTREME_WEATHER' ||
+      hazardZone.perturbationType === 'ENVIRONMENTAL_EVENT';
+    const strokeColor = isFloodLike ? '#0284C7' : '#DC2626';
+    const fillColor = isFloodLike ? 'rgba(2, 132, 199, 0.16)' : 'rgba(220, 38, 38, 0.16)';
+
+    const zoneFeat = new Feature({
+      geometry: new MultiPolygon(
+        hazardZone.multiPolygon.map((poly) => poly.map((ring) => ring.map((pt) => fromLonLat(pt)))),
+      ),
+    });
+    zoneFeat.setStyle(
+      new Style({
+        fill: new Fill({ color: fillColor }),
+        stroke: new Stroke({ color: strokeColor, width: 2.6, lineDash: [10, 5] }),
+        text: new Text({
+          text: hazardZone.label,
+          font: '700 11px sans-serif',
+          fill: new Fill({ color: strokeColor }),
+          stroke: new Stroke({ color: 'rgba(255,255,255,0.95)', width: 3.5 }),
+          overflow: true,
+        }),
+      }),
+    );
+    src.addFeature(zoneFeat);
+
+    if (hazardZone.centerLonLat && hazardZone.source === 'RADIUS') {
+      const ep = new Feature({
+        geometry: new Point(fromLonLat(hazardZone.centerLonLat)),
+      });
+      ep.setStyle(
+        new Style({
+          image: new CircleStyle({
+            radius: 6.5,
+            fill: new Fill({ color: strokeColor }),
+            stroke: new Stroke({ color: '#FFFFFF', width: 2 }),
+          }),
+          text: new Text({
+            text: hazardZone.radiusKm ? `${hazardZone.radiusKm} km` : '',
+            offsetY: -15,
+            font: '700 10px "IBM Plex Mono", monospace',
+            fill: new Fill({ color: strokeColor }),
+            stroke: new Stroke({ color: 'rgba(255,255,255,0.95)', width: 3 }),
+          }),
+        }),
+      );
+      src.addFeature(ep);
+    }
+
+    const fitKey = `${hazardZone.source}|${hazardZone.label}|${hazardZone.multiPolygon[0]?.[0]?.[0]?.join(',') ?? ''}`;
+    if (lastHazardFitRef.current !== fitKey) {
+      lastHazardFitRef.current = fitKey;
+      const bounds = getMultiPolygonBounds(hazardZone.multiPolygon);
+      const view = mapRef.current?.getView();
+      if (bounds && view) {
+        const min = fromLonLat([bounds[0], bounds[1]]);
+        const max = fromLonLat([bounds[2], bounds[3]]);
+        view.fit([min[0], min[1], max[0], max[1]], {
+          padding: [65, 65, 65, 65],
+          maxZoom: 12,
+          duration: 360,
+        });
+      }
+    }
+  }, [hazardZone]);
 
   // Switch free open-source basemap source without rebuilding vector layers
   useEffect(() => {
@@ -272,7 +874,8 @@ export function SigMapView({
     corridorLayerRef.current?.setVisible(showCorridors);
     depLayerRef.current?.setVisible(showDeps);
     footprintLayerRef.current?.setVisible(showFootprints);
-  }, [showCorridors, showDeps, showFootprints]);
+    boundaryLayerRef.current?.setVisible(showBoundaries);
+  }, [showCorridors, showDeps, showFootprints, showBoundaries]);
 
   // Sync external WMS / GeoServer TileWMS layers above basemaps and below vector overlays
   useEffect(() => {
@@ -360,20 +963,13 @@ export function SigMapView({
 
       const upQ = infraPerfMap.get(upInfra.id) ?? 1;
       const stressed = mapMode === 'SIMULATED' && upQ < d.threshold;
-      const baseColor = NATURE_COLORS[d.nature];
+      const start = fromLonLat(upInfra.lonLat);
+      const end = fromLonLat(downInfra.lonLat);
 
       const line = new Feature({
-        geometry: new LineString([fromLonLat(upInfra.lonLat), fromLonLat(downInfra.lonLat)]),
+        geometry: new LineString([start, end]),
       });
-      line.setStyle(
-        new Style({
-          stroke: new Stroke({
-            color: stressed ? '#B91C1C' : baseColor,
-            width: stressed ? 2.6 : 1.5,
-            lineDash: stressed ? undefined : [5, 4],
-          }),
-        }),
-      );
+      line.setStyle(buildCouplingLineStyles(start, end, d.nature, { stressed }));
       depSrc.addFeature(line);
     });
 
@@ -428,7 +1024,24 @@ export function SigMapView({
       );
       infraSrc.addFeature(pt);
     });
-  }, [infrastructures, services, dependencies, corridors, sectorColorMap, infraPerfMap, selectedId, mapMode]);
+
+    if (pendingFitAllRef.current && wilayaFilter === 'ALL' && infrastructures !== prevInfraRef.current) {
+      pendingFitAllRef.current = false;
+      const view = mapRef.current?.getView();
+      if (view && infrastructures.length > 0) {
+        const extent = infraSrc.getExtent();
+        if (
+          extent &&
+          extent.every(Number.isFinite) &&
+          extent[2] >= extent[0] &&
+          extent[3] >= extent[1]
+        ) {
+          view.fit(extent, { padding: [70, 70, 70, 70], maxZoom: 10, duration: 350 });
+        }
+      }
+    }
+    prevInfraRef.current = infrastructures;
+  }, [infrastructures, services, dependencies, corridors, sectorColorMap, infraPerfMap, selectedId, mapMode, wilayaFilter]);
 
   const selectedInfra = infrastructures.find((i) => i.id === selectedId) ?? null;
   const selectedServices = selectedInfra
@@ -440,6 +1053,24 @@ export function SigMapView({
 
   const currentProfilePoint =
     simulation?.timeProfile[Math.min(timeStepIdx, (simulation?.timeProfile.length ?? 1) - 1)] ?? null;
+
+  const focusWilaya = (code: string) => {
+    const view = mapRef.current?.getView();
+    if (!view) return;
+    if (code === 'ALL') {
+      pendingFitAllRef.current = true;
+      return;
+    }
+    pendingFitAllRef.current = false;
+    const wilaya = wilayas.find((w) => w.code === code);
+    if (!wilaya) return;
+    const zoomLevel = wilaya.areaKm2 > 1800 ? 10 : 11;
+    view.animate({
+      center: fromLonLat(wilaya.centerLonLat),
+      zoom: zoomLevel,
+      duration: 360,
+    });
+  };
 
   const resetExtent = () => {
     mapRef.current?.getView().animate({
@@ -456,6 +1087,252 @@ export function SigMapView({
       duration: 320,
     });
   };
+
+  const zoomOran = () => {
+    mapRef.current?.getView().animate({
+      center: fromLonLat([-0.55, 35.72]),
+      zoom: 10,
+      duration: 300,
+    });
+  };
+
+  const closeDrawDepMode = () => {
+    setDrawDepMode(false);
+    setDepSourceInfraId(null);
+    setDepTargetInfraId(null);
+    setDepUpstreamServiceId('');
+    setDepDownstreamServiceId('');
+    setDepRationale('');
+    setDepMsg(null);
+    hoverCoordRef.current = null;
+    hoverSnapIdRef.current = null;
+    depDraftSourceRef.current.clear();
+  };
+
+  const openDrawDepMode = (initialSourceId?: string) => {
+    if (drawDepMode && !initialSourceId) {
+      closeDrawDepMode();
+      return;
+    }
+    setPlacementMode(false);
+    setEditingInfraId(null);
+    setDraftLonLat(null);
+    setDrawerMsg(null);
+    setSelectedId(null);
+    setConfirmDeleteId(null);
+    setShowWmsPanel(false);
+    setMapNotice(null);
+    setDepMsg(null);
+    setDepTargetInfraId(null);
+    setDepRationale('');
+    setDepSourceInfraId(initialSourceId ?? null);
+    hoverCoordRef.current = null;
+    hoverSnapIdRef.current = null;
+    setDrawDepMode(true);
+  };
+
+  const openPlacementMode = () => {
+    if (placementMode) {
+      setPlacementMode(false);
+      setDraftLonLat(null);
+      setDrawerMsg(null);
+      return;
+    }
+    closeDrawDepMode();
+    setSelectedId(null);
+    setEditingInfraId(null);
+    setConfirmDeleteId(null);
+    setShowWmsPanel(false);
+    setDraftName('');
+    setDraftOwner('');
+    setDraftSector('ENE');
+    setDraftClass('N1_RESTRICTED');
+    setDraftState('OPERATIONAL');
+    setDraftAutonomy(12);
+    setDraftLonLat(null);
+    setDrawerMsg(null);
+    setPlacementMode(true);
+  };
+
+  const startEditSelected = (inf: InfrastructureRecord) => {
+    const backup = inf.components.find((c) => c.isBackup) ?? inf.components[0];
+    closeDrawDepMode();
+    setPlacementMode(false);
+    setConfirmDeleteId(null);
+    setShowWmsPanel(false);
+    setEditingInfraId(inf.id);
+    setDraftName(inf.name);
+    setDraftOwner(inf.ownerName);
+    setDraftSector(inf.sectorCode);
+    setDraftWilaya(inf.wilayaCode);
+    setDraftCommune(inf.communeCode);
+    setDraftClass(inf.classification);
+    setDraftState(inf.currentState);
+    setDraftAutonomy(backup?.autonomyHours ?? 12);
+    setDraftLonLat([Number(inf.lonLat[0].toFixed(5)), Number(inf.lonLat[1].toFixed(5))]);
+    setDrawerMsg(null);
+  };
+
+  const closeDraftDrawer = () => {
+    setPlacementMode(false);
+    setEditingInfraId(null);
+    setDraftLonLat(null);
+    setDrawerMsg(null);
+  };
+
+  const handleSwapDepDirection = () => {
+    if (!depSourceInfraId || !depTargetInfraId) return;
+    setDepSourceInfraId(depTargetInfraId);
+    setDepTargetInfraId(depSourceInfraId);
+    setDepUpstreamServiceId(depDownstreamServiceId);
+    setDepDownstreamServiceId(depUpstreamServiceId);
+    setDepMsg(null);
+  };
+
+  const handleSaveDrawnDependency = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!depUpstreamServiceId || !depDownstreamServiceId) {
+      setDepMsg({
+        type: 'err',
+        text: ar
+          ? 'يجب اختيار خدمة منبع وخدمة مصب مرتبطتين بكل منشأة.'
+          : 'Sélectionnez un service amont et un service aval.',
+      });
+      return;
+    }
+    if (depUpstreamServiceId === depDownstreamServiceId) {
+      setDepMsg({
+        type: 'err',
+        text: ar ? 'لا يمكن ربط خدمة بنفسها.' : 'Un service ne peut pas dépendre de lui-même.',
+      });
+      return;
+    }
+    setDepBusy(true);
+    setDepMsg(null);
+    try {
+      await onCreateDependency({
+        upstreamServiceId: depUpstreamServiceId,
+        downstreamServiceId: depDownstreamServiceId,
+        nature: depNature,
+        intensity: depIntensity,
+        threshold: depThreshold,
+        autonomyHours: depAutonomyHours,
+        rationale: depRationale,
+      });
+      const srcInf = infrastructures.find((i) => i.id === depSourceInfraId);
+      const dstInf = infrastructures.find((i) => i.id === depTargetInfraId);
+      closeDrawDepMode();
+      setShowDeps(true);
+      setMapNotice(
+        ar
+          ? `تم رسم وحفظ الرابط : ${srcInf?.code ?? ''} → ${dstInf?.code ?? ''} (قيد التحقق).`
+          : `Dépendance enregistrée : ${srcInf?.code ?? ''} → ${dstInf?.code ?? ''} (${ar ? NATURE_LABELS[depNature].ar : NATURE_LABELS[depNature].fr}, en attente de validation).`,
+      );
+    } catch (err) {
+      setDepMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : ar ? 'تعذّر حفظ الرابط.' : 'Impossible d’enregistrer la dépendance.',
+      });
+    } finally {
+      setDepBusy(false);
+    }
+  };
+
+  const handleSaveDraft = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draftLonLat) {
+      setDrawerMsg({
+        type: 'err',
+        text: ar ? 'انقر على الخريطة أولاً لتحديد الموقع.' : 'Cliquez d’abord sur la carte pour placer le point.',
+      });
+      return;
+    }
+    setDrawerBusy(true);
+    setDrawerMsg(null);
+    try {
+      const payload: InfrastructureWritePayload = {
+        name: draftName,
+        ownerName: draftOwner.trim() || undefined,
+        sectorCode: draftSector,
+        wilayaCode: draftWilaya,
+        communeCode: draftCommune,
+        lon: draftLonLat[0],
+        lat: draftLonLat[1],
+        classification: draftClass,
+        currentState: draftState,
+        autonomyHours: draftAutonomy,
+      };
+      if (editingInfraId) {
+        await onUpdateInfra(editingInfraId, payload);
+        setSelectedId(editingInfraId);
+        setEditingInfraId(null);
+        setDraftLonLat(null);
+        setDrawerMsg({ type: 'ok', text: ar ? 'تم تحديث المنشأة.' : 'Infrastructure mise à jour.' });
+      } else {
+        const created = await onCreateInfra(payload);
+        setPlacementMode(false);
+        setDraftLonLat(null);
+        setDraftName('');
+        setDraftOwner('');
+        const okText = ar
+          ? 'تمت إضافة المنشأة على الخريطة بنجاح.'
+          : 'Infrastructure ajoutée sur la carte.';
+        if (created && created.id) {
+          const hiddenByFilter =
+            (sectorFilter !== 'ALL' && created.sectorCode !== sectorFilter) ||
+            (wilayaFilter !== 'ALL' && created.wilayaCode !== wilayaFilter);
+          if (hiddenByFilter) {
+            setSelectedId(null);
+            setMapNotice(
+              ar
+                ? `${okText} (قد يكون مخفياً بسبب التصفية الحالية)`
+                : `${okText} (Masquée par les filtres actifs.)`,
+            );
+          } else {
+            setSelectedId(created.id);
+            setDrawerMsg({ type: 'ok', text: okText });
+            setMapNotice(null);
+          }
+        } else {
+          setMapNotice(okText);
+        }
+      }
+    } catch (err) {
+      setDrawerMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : ar ? 'تعذّر الحفظ.' : 'Échec de l’enregistrement.',
+      });
+    } finally {
+      setDrawerBusy(false);
+    }
+  };
+
+  const handleDeleteSelected = async (inf: InfrastructureRecord) => {
+    setDrawerBusy(true);
+    setDrawerMsg(null);
+    try {
+      await onDeleteInfra(inf.id);
+      setConfirmDeleteId(null);
+      setSelectedId(null);
+      setEditingInfraId(null);
+      setDraftLonLat(null);
+    } catch (err) {
+      setDrawerMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : ar ? 'تعذّر الحذف.' : 'Suppression refusée.',
+      });
+    } finally {
+      setDrawerBusy(false);
+    }
+  };
+
+  const draftWilayaCommunes = communes.filter((c) => c.wilayaCode === draftWilaya);
+  const showDraftDrawer = (placementMode && draftLonLat !== null) || editingInfraId !== null;
+  const depSourceInfra = depSourceInfraId ? infrastructures.find((i) => i.id === depSourceInfraId) ?? null : null;
+  const depTargetInfra = depTargetInfraId ? infrastructures.find((i) => i.id === depTargetInfraId) ?? null : null;
+  const depSourceServices = depSourceInfraId ? services.filter((s) => s.infrastructureId === depSourceInfraId) : [];
+  const depTargetServices = depTargetInfraId ? services.filter((s) => s.infrastructureId === depTargetInfraId) : [];
+  const showDepDrawer = drawDepMode && depSourceInfra !== null && depTargetInfra !== null;
 
   return (
     <div className="flex flex-col h-[calc(100vh-56px)] min-h-[620px]">
@@ -497,7 +1374,11 @@ export function SigMapView({
           <select
             aria-label={ar ? 'تصفية حسب الولاية' : 'Filtrer par wilaya'}
             value={wilayaFilter}
-            onChange={(e) => onWilayaFilter(e.target.value)}
+            onChange={(e) => {
+              const code = e.target.value;
+              onWilayaFilter(code);
+              focusWilaya(code);
+            }}
             className="text-xs border border-slate-200 rounded-md px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:border-[#1E40AF]"
           >
             <option value="ALL">{ar ? 'جميع الولايات التجريبية' : 'Toutes wilayas pilotes'}</option>
@@ -536,6 +1417,72 @@ export function SigMapView({
             <input type="checkbox" checked={showFootprints} onChange={(e) => setShowFootprints(e.target.checked)} className="accent-[#1E40AF]" />
             {ar ? 'الحدود' : 'Emprises'}
           </label>
+          <label className="flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+            <input type="checkbox" checked={showBoundaries} onChange={(e) => setShowBoundaries(e.target.checked)} className="accent-[#1E40AF]" />
+            {ar ? 'البلديات' : 'Communes'}
+          </label>
+          <button
+            type="button"
+            onClick={openPlacementMode}
+            className={`flex items-center gap-1.5 px-2.5 py-1 border rounded-md whitespace-nowrap font-medium transition-colors ${
+              placementMode
+                ? 'border-[#1E40AF] bg-[#1E40AF] text-white'
+                : 'border-[#1E40AF]/40 bg-blue-50 text-[#1E40AF] hover:bg-blue-100'
+            }`}
+            title={ar ? 'إضافة منشأة بالنقر على الخريطة' : 'Ajouter une infrastructure en cliquant sur la carte'}
+          >
+            <MapPinPlus className="w-3.5 h-3.5" />
+            {placementMode
+              ? ar ? 'انقر على الخريطة…' : 'Cliquer sur la carte…'
+              : ar ? 'إضافة بالخريطة' : 'Ajouter sur carte'}
+          </button>
+          <button
+            type="button"
+            onClick={() => openDrawDepMode()}
+            className={`flex items-center gap-1.5 px-2.5 py-1 border rounded-md whitespace-nowrap font-medium transition-colors ${
+              drawDepMode
+                ? 'text-white'
+                : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+            }`}
+            style={
+              drawDepMode
+                ? { borderColor: NATURE_STYLES[depNature].color, backgroundColor: NATURE_STYLES[depNature].color }
+                : undefined
+            }
+            title={ar ? 'رسم علاقة ترابط مباشرة على الخريطة' : 'Dessiner une dépendance en reliant deux infrastructures sur la carte'}
+          >
+            <GitBranch className="w-3.5 h-3.5" />
+            {drawDepMode
+              ? ar ? 'جارٍ رسم الرابط…' : 'Tracé actif…'
+              : ar ? 'رسم رابط' : 'Tracer dépendance'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (drawZoneMode) {
+                setDrawZoneMode(false);
+                return;
+              }
+              closeDrawDepMode();
+              setPlacementMode(false);
+              setEditingInfraId(null);
+              setSelectedId(null);
+              setShowWmsPanel(false);
+              setZoneMsg(null);
+              setDrawZoneMode(true);
+            }}
+            className={`flex items-center gap-1.5 px-2.5 py-1 border rounded-md whitespace-nowrap font-medium transition-colors ${
+              drawZoneMode
+                ? 'border-red-600 bg-red-600 text-white'
+                : 'border-red-200 bg-red-50/70 text-red-800 hover:bg-red-100'
+            }`}
+            title={ar ? 'رسم منطقة كارثة مباشرة على الخريطة' : 'Dessiner un périmètre de catastrophe sur la carte'}
+          >
+            <Waves className="w-3.5 h-3.5" />
+            {drawZoneMode
+              ? ar ? 'ارسم المضلع…' : 'Dessin en cours…'
+              : ar ? 'رسم كارثة' : 'Zone catastrophe'}
+          </button>
           <button
             onClick={() => setShowWmsPanel((v) => !v)}
             className={`flex items-center gap-1 px-2.5 py-1 border rounded-md whitespace-nowrap ${
@@ -556,6 +1503,13 @@ export function SigMapView({
             {ar ? 'الجزائر' : 'Algérie'}
           </button>
           <button
+            onClick={zoomOran}
+            className="px-2 py-1 border border-slate-200 rounded-md hover:bg-slate-50 text-slate-700 whitespace-nowrap"
+            title={ar ? 'الانتقال إلى وهران – أرزيو' : 'Centrer sur Oran – Arzew'}
+          >
+            {ar ? 'وهران' : 'Oran'}
+          </button>
+          <button
             onClick={resetExtent}
             className="flex items-center gap-1 px-2 py-1 border border-slate-200 rounded-md hover:bg-slate-50 text-slate-700 whitespace-nowrap"
             title={ar ? 'إعادة التمركز على الممر التجريبي' : 'Recentrer sur le corridor pilote'}
@@ -570,16 +1524,221 @@ export function SigMapView({
       <div className="relative flex-1 flex overflow-hidden">
         <div ref={containerRef} className="flex-1 h-full bg-[#E9EEF4]" />
 
+        {/* Draw catastrophe zone instruction banner */}
+        {drawZoneMode && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2.5 bg-white border-2 border-red-600 rounded-md px-3.5 py-2 text-xs text-slate-800 shadow-sm max-w-[92vw]">
+            <Waves className="w-4 h-4 text-red-600 shrink-0" />
+            <span className="text-[11px]">
+              {ar
+                ? 'انقر لوضع رؤوس المنطقة المتضررة، وانقر مرتين لإغلاق المضلع.'
+                : 'Cliquez pour tracer les sommets de la zone, double-cliquez pour fermer le polygone.'}
+            </span>
+            <label className="flex items-center gap-1 text-[11px] px-2 py-0.5 border border-slate-200 rounded bg-slate-50 hover:bg-slate-100 cursor-pointer text-slate-700 whitespace-nowrap">
+              <Upload className="w-3 h-3" />
+              {ar ? 'GeoJSON' : 'Charger GeoJSON'}
+              <input
+                type="file"
+                accept=".geojson,.json"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    const mp = extractMultiPolygonFromGeoJson(JSON.parse(await file.text()));
+                    if (!mp) {
+                      setZoneMsg(ar ? 'لا يوجد مضلع صالح في الملف.' : 'Aucun polygone valide dans ce fichier GeoJSON.');
+                      return;
+                    }
+                    onHazardZoneChange({
+                      label: file.name.replace(/\.(geo)?json$/i, ''),
+                      source: 'GEOJSON',
+                      perturbationType: 'FLOOD',
+                      multiPolygon: mp,
+                    });
+                    setDrawZoneMode(false);
+                    setZoneMsg(null);
+                  } catch {
+                    setZoneMsg(ar ? 'ملف GeoJSON غير صالح.' : 'Fichier GeoJSON invalide.');
+                  } finally {
+                    e.target.value = '';
+                  }
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setDrawZoneMode(false);
+                setZoneMsg(null);
+              }}
+              className="text-[11px] px-2 py-0.5 border border-slate-200 rounded hover:bg-slate-50 text-slate-700 whitespace-nowrap"
+            >
+              {ar ? 'إلغاء' : 'Annuler'}
+            </button>
+            {zoneMsg && <span className="w-full text-center text-[11px] text-red-700 font-medium">{zoneMsg}</span>}
+          </div>
+        )}
+
+        {/* Active catastrophe zone badge with simulate / clear actions */}
+        {!drawZoneMode && !drawDepMode && !placementMode && !editingInfraId && hazardZone && (
+          <div className="absolute bottom-3 start-3 z-20 flex flex-wrap items-center gap-2 bg-white/95 border border-red-300 rounded-md px-3 py-1.5 text-xs text-slate-800 shadow-sm max-w-[440px]">
+            <Waves className="w-3.5 h-3.5 text-red-600 shrink-0" />
+            <span className="font-medium truncate max-w-[190px]">{hazardZone.label}</span>
+            {onSimulateHazardZone && (
+              <button
+                type="button"
+                onClick={onSimulateHazardZone}
+                className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#1E40AF] text-white rounded text-[11px] hover:bg-[#1E3A8A] whitespace-nowrap"
+              >
+                <Play className="w-3 h-3" />
+                {ar ? 'محاكاة' : 'Simuler'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onHazardZoneChange(null)}
+              className="p-0.5 text-slate-400 hover:text-red-700"
+              title={ar ? 'إزالة حدود الكارثة' : 'Effacer la zone catastrophe'}
+              aria-label={ar ? 'إزالة حدود الكارثة' : 'Effacer la zone catastrophe'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Confirmation banner after creating an infrastructure or dependency */}
+        {!drawZoneMode && !drawDepMode && !placementMode && !editingInfraId && mapNotice && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 bg-emerald-50 border border-emerald-300 rounded-md px-3.5 py-2 text-xs text-emerald-900 shadow-sm">
+            <span>{mapNotice}</span>
+            <button
+              type="button"
+              onClick={() => setMapNotice(null)}
+              className="p-0.5 text-emerald-700 hover:text-emerald-900"
+              aria-label={ar ? 'إغلاق' : 'Fermer'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Map draw-dependency instruction & coupling picker banner */}
+        {drawDepMode && (
+          <div
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2.5 bg-white border-2 rounded-md px-3.5 py-2 text-xs text-slate-800 shadow-sm max-w-[92vw]"
+            style={{ borderColor: NATURE_STYLES[depNature].color }}
+          >
+            <GitBranch className="w-4 h-4 shrink-0" style={{ color: NATURE_STYLES[depNature].color }} />
+            <select
+              aria-label={ar ? 'طبيعة الترابط' : 'Nature du couplage'}
+              value={depNature}
+              onChange={(e) => setDepNature(e.target.value as ServiceDependency['nature'])}
+              className="text-[11px] font-medium border border-slate-200 rounded px-2 py-1 bg-slate-50 text-slate-900"
+            >
+              {(Object.keys(NATURE_LABELS) as Array<ServiceDependency['nature']>).map((nat) => (
+                <option key={nat} value={nat}>
+                  {ar ? NATURE_LABELS[nat].ar : NATURE_LABELS[nat].fr}
+                </option>
+              ))}
+            </select>
+            <svg width="26" height="8" className="shrink-0" aria-hidden="true">
+              <line
+                x1="0"
+                y1="4"
+                x2="26"
+                y2="4"
+                stroke={NATURE_STYLES[depNature].color}
+                strokeWidth="2.5"
+                strokeDasharray={NATURE_STYLES[depNature].svgDash}
+              />
+            </svg>
+            <span className="text-[11px]">
+              {!depSourceInfra
+                ? ar
+                  ? 'انقر على المنشأة المورّدة (المنبع).'
+                  : '1. Cliquez sur l’infrastructure source (amont).'
+                : !depTargetInfra
+                  ? ar
+                    ? `المنبع : ${depSourceInfra.code} — انقر على المنشأة التابعة (المصب).`
+                    : `2. Source : ${depSourceInfra.code} — cliquez sur l’infrastructure cible (aval).`
+                  : ar
+                    ? `${depSourceInfra.code} → ${depTargetInfra.code} · أكمل البيانات جانباً.`
+                    : `${depSourceInfra.code} → ${depTargetInfra.code} · Saisissez les informations à droite.`}
+            </span>
+            {depSourceInfra && !depTargetInfra && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDepSourceInfraId(null);
+                  setDepMsg(null);
+                }}
+                className="text-[11px] px-2 py-0.5 border border-slate-200 rounded hover:bg-slate-50 text-slate-700 whitespace-nowrap"
+              >
+                {ar ? 'تغيير المنبع' : 'Changer source'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={closeDrawDepMode}
+              className="text-[11px] px-2 py-0.5 border border-slate-200 rounded hover:bg-slate-50 text-slate-700 whitespace-nowrap"
+            >
+              {ar ? 'إلغاء' : 'Annuler'}
+            </button>
+            {!showDepDrawer && depMsg && (
+              <span className="w-full text-center text-[11px] text-red-700 font-medium">
+                {depMsg.text}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Map placement instruction banner */}
+        {!drawDepMode && (placementMode || editingInfraId) && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 bg-white border border-[#1E40AF] rounded-md px-3.5 py-2 text-xs text-slate-800 shadow-sm">
+            <MapPinPlus className="w-4 h-4 text-[#1E40AF] shrink-0" />
+            <span>
+              {editingInfraId
+                ? ar
+                  ? 'انقر على الخريطة لتعديل موقع المنشأة أو عدّل الحقول جانباً.'
+                  : 'Cliquez sur la carte pour déplacer l’infrastructure ou modifiez la fiche à droite.'
+                : draftLonLat
+                  ? ar
+                    ? 'تم تحديد الموقع — يمكنك النقر مرة أخرى لتعديله ثم حفظ المنشأة.'
+                    : 'Point placé — cliquez ailleurs pour ajuster, puis enregistrez.'
+                  : ar
+                    ? 'انقر على أي موقع في الخريطة لإضافة منشأة جديدة.'
+                    : 'Cliquez sur la carte pour placer la nouvelle infrastructure.'}
+            </span>
+            <button
+              type="button"
+              onClick={closeDraftDrawer}
+              className="text-[11px] px-2 py-0.5 border border-slate-200 rounded hover:bg-slate-50 text-slate-700 whitespace-nowrap"
+            >
+              {ar ? 'إلغاء' : 'Annuler'}
+            </button>
+          </div>
+        )}
+
         {/* Subtle legend overlay */}
         <div className="absolute top-3 start-3 bg-white/95 border border-slate-200 rounded-md px-3 py-2 text-[11px] text-slate-700 max-w-[230px]">
           <div className="flex items-center gap-1.5 font-medium text-slate-900 mb-1.5">
             <Layers className="w-3.5 h-3.5 text-[#1E40AF]" />
-            {ar ? 'الطبقات النشطة · اصطناعية' : 'Couches actives · Synthétique'}
+            {ar ? 'الطبقات النشطة' : 'Couches actives'}
           </div>
           <div className="space-y-1">
-            {(Object.keys(NATURE_COLORS) as Array<ServiceDependency['nature']>).map((nat) => (
+            {(Object.keys(NATURE_STYLES) as Array<ServiceDependency['nature']>).map((nat) => (
               <div key={nat} className="flex items-center gap-2">
-                <span className="inline-block w-4 h-0.5" style={{ backgroundColor: NATURE_COLORS[nat] }} />
+                <svg width="24" height="8" className="shrink-0" aria-hidden="true">
+                  <line
+                    x1="0"
+                    y1="4"
+                    x2="24"
+                    y2="4"
+                    stroke={NATURE_STYLES[nat].color}
+                    strokeWidth="2.2"
+                    strokeDasharray={NATURE_STYLES[nat].svgDash}
+                    strokeLinecap="round"
+                  />
+                </svg>
                 <span>{ar ? NATURE_LABELS[nat].ar : NATURE_LABELS[nat].fr}</span>
               </div>
             ))}
@@ -593,6 +1752,24 @@ export function SigMapView({
                   <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#B91C1C]" />
                   <span>{ar ? 'حرج (Q < 60%)' : 'Critique (Q < 60%)'}</span>
                 </div>
+              </div>
+            )}
+            {hazardZone && (
+              <div className="pt-1.5 mt-1.5 border-t border-slate-200 flex items-center gap-2">
+                <span
+                  className="inline-block w-3 h-2.5 rounded-xs border border-dashed"
+                  style={{
+                    borderColor:
+                      hazardZone.perturbationType === 'FLOOD' || hazardZone.perturbationType === 'EXTREME_WEATHER'
+                        ? '#0284C7'
+                        : '#DC2626',
+                    backgroundColor:
+                      hazardZone.perturbationType === 'FLOOD' || hazardZone.perturbationType === 'EXTREME_WEATHER'
+                        ? 'rgba(2, 132, 199, 0.22)'
+                        : 'rgba(220, 38, 38, 0.22)',
+                  }}
+                />
+                <span>{ar ? 'حدود الكارثة' : 'Zone catastrophe'}</span>
               </div>
             )}
           </div>
@@ -748,8 +1925,395 @@ export function SigMapView({
           </div>
         )}
 
+        {/* Right contextual drawer: Create / Edit on map */}
+        {showDraftDrawer && (
+          <aside className="w-[340px] max-w-[92vw] bg-white border-s border-slate-200 h-full overflow-y-auto p-4 flex flex-col gap-3 z-20">
+            <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-200">
+              <div>
+                <p className="text-[11px] font-mono-tab text-[#1E40AF]">
+                  {editingInfraId
+                    ? ar ? 'تعديل من الخريطة' : 'Modification sur carte'
+                    : ar ? 'إضافة من الخريطة' : 'Ajout par clic sur carte'}
+                </p>
+                <h3 className="text-sm font-semibold text-slate-900 mt-0.5">
+                  {editingInfraId
+                    ? ar ? 'تحديث بيانات المنشأة' : 'Mettre à jour l’infrastructure'
+                    : ar ? 'منشأة جديدة' : 'Nouvelle infrastructure'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={closeDraftDrawer}
+                className="p-1 text-slate-400 hover:text-slate-700 rounded"
+                aria-label={ar ? 'إغلاق' : 'Fermer'}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {drawerMsg && (
+              <div className={`text-xs rounded-md px-3 py-2 border ${drawerMsg.type === 'ok' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-red-50 border-red-200 text-red-900'}`}>
+                {drawerMsg.text}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveDraft} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2 bg-slate-50 border border-slate-200 rounded-md p-2.5">
+                <label className="text-[11px] text-slate-600">
+                  {ar ? 'خط الطول' : 'Longitude'}
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    dir="ltr"
+                    value={draftLonLat?.[0] ?? 0}
+                    onChange={(e) => setDraftLonLat([Number(e.target.value), draftLonLat?.[1] ?? 36.73])}
+                    className="mt-0.5 w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono-tab bg-white"
+                  />
+                </label>
+                <label className="text-[11px] text-slate-600">
+                  {ar ? 'خط العرض' : 'Latitude'}
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    dir="ltr"
+                    value={draftLonLat?.[1] ?? 0}
+                    onChange={(e) => setDraftLonLat([draftLonLat?.[0] ?? 3.10, Number(e.target.value)])}
+                    className="mt-0.5 w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono-tab bg-white"
+                  />
+                </label>
+              </div>
+
+              <label className="block text-slate-600">
+                {ar ? 'اسم المنشأة' : 'Nom de l’infrastructure'}
+                <input
+                  required
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  placeholder={ar ? 'مثال: محطة كهربائية جديدة' : 'Ex. Nouveau poste électrique'}
+                  className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs"
+                />
+              </label>
+
+              <label className="block text-slate-600">
+                {ar ? 'القطاع' : 'Secteur'}
+                <select
+                  value={draftSector}
+                  onChange={(e) => setDraftSector(e.target.value)}
+                  className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs bg-white"
+                >
+                  {sectors.map((s) => (
+                    <option key={s.code} value={s.code}>
+                      {s.code} — {sectorName(s.code, s.nameFr)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-slate-600">
+                  {ar ? 'الولاية' : 'Wilaya'}
+                  <select
+                    value={draftWilaya}
+                    onChange={(e) => {
+                      setDraftWilaya(e.target.value);
+                      const first = communes.find((c) => c.wilayaCode === e.target.value);
+                      if (first) setDraftCommune(first.code);
+                    }}
+                    className="mt-1 w-full border border-slate-200 rounded px-2 py-1.5 text-xs bg-white"
+                  >
+                    {wilayas.map((w) => (
+                      <option key={w.code} value={w.code}>
+                        {w.code} — {wilayaName(w.code, w.nameFr)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-slate-600">
+                  {ar ? 'البلدية' : 'Commune'}
+                  <select
+                    value={draftCommune}
+                    onChange={(e) => setDraftCommune(e.target.value)}
+                    className="mt-1 w-full border border-slate-200 rounded px-2 py-1.5 text-xs bg-white"
+                  >
+                    {draftWilayaCommunes.map((c) => (
+                      <option key={c.code} value={c.code}>{c.nameFr}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-slate-600">
+                  {ar ? 'التصنيف' : 'Classification'}
+                  <select
+                    value={draftClass}
+                    onChange={(e) => setDraftClass(e.target.value)}
+                    className="mt-1 w-full border border-slate-200 rounded px-2 py-1.5 text-xs bg-white"
+                  >
+                    <option value="N0_PUBLIC">{ar ? 'N0 عام' : 'N0 Public'}</option>
+                    <option value="N1_RESTRICTED">{ar ? 'N1 مقيّد' : 'N1 Restreint'}</option>
+                    <option value="N2_SENSITIVE">{ar ? 'N2 حسّاس' : 'N2 Sensible'}</option>
+                    <option value="N3_CRITICAL">{ar ? 'N3 حرج' : 'N3 Critique'}</option>
+                  </select>
+                </label>
+                <label className="text-slate-600">
+                  {ar ? 'الحالة' : 'État'}
+                  <select
+                    value={draftState}
+                    onChange={(e) => setDraftState(e.target.value as OperationalState)}
+                    className="mt-1 w-full border border-slate-200 rounded px-2 py-1.5 text-xs bg-white"
+                  >
+                    <option value="OPERATIONAL">{ar ? 'قيد الخدمة' : 'Opérationnel'}</option>
+                    <option value="DEGRADED">{ar ? 'متدهور' : 'Dégradé'}</option>
+                    <option value="MAINTENANCE">{ar ? 'صيانة' : 'Maintenance'}</option>
+                    <option value="STANDBY">{ar ? 'احتياطي' : 'En réserve'}</option>
+                    <option value="OUT_OF_SERVICE">{ar ? 'خارج الخدمة' : 'Hors service'}</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="text-slate-600">
+                  {ar ? 'الاستقلالية (س)' : 'Autonomie (h)'}
+                  <input
+                    type="number"
+                    min={0}
+                    max={240}
+                    value={draftAutonomy}
+                    onChange={(e) => setDraftAutonomy(Number(e.target.value))}
+                    className="mt-1 w-full border border-slate-200 rounded px-2 py-1.5 text-xs font-mono-tab"
+                  />
+                </label>
+                <label className="text-slate-600">
+                  {ar ? 'المسير' : 'Gestionnaire'}
+                  <input
+                    value={draftOwner}
+                    onChange={(e) => setDraftOwner(e.target.value)}
+                    placeholder={ar ? 'اختياري' : 'Optionnel'}
+                    className="mt-1 w-full border border-slate-200 rounded px-2 py-1.5 text-xs"
+                  />
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={closeDraftDrawer}
+                  className="px-3 py-1.5 border border-slate-200 rounded hover:bg-slate-50 text-slate-700"
+                >
+                  {ar ? 'إلغاء' : 'Annuler'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={drawerBusy}
+                  className="px-3.5 py-1.5 bg-[#1E40AF] text-white rounded hover:bg-[#1E3A8A] disabled:opacity-50 font-medium"
+                >
+                  {drawerBusy
+                    ? ar ? 'جارٍ الحفظ…' : 'Enregistrement…'
+                    : editingInfraId
+                      ? ar ? 'حفظ التعديلات' : 'Mettre à jour'
+                      : ar ? 'حفظ على الخريطة' : 'Ajouter sur la carte'}
+                </button>
+              </div>
+            </form>
+          </aside>
+        )}
+
+        {/* Right contextual drawer: Create drawn dependency */}
+        {showDepDrawer && depSourceInfra && depTargetInfra && (
+          <aside className="w-[340px] max-w-[92vw] bg-white border-s border-slate-200 h-full overflow-y-auto p-4 flex flex-col gap-3 z-20">
+            <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-200">
+              <div>
+                <p
+                  className="text-[11px] font-mono-tab font-semibold"
+                  style={{ color: NATURE_STYLES[depNature].color }}
+                >
+                  {ar ? 'رسم ترابط على الخريطة' : 'Dépendance tracée sur carte'}
+                </p>
+                <h3 className="text-sm font-semibold text-slate-900 mt-0.5">
+                  {ar ? 'معلومات علاقة الترابط' : 'Saisir les informations du lien'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={closeDrawDepMode}
+                className="p-1 text-slate-400 hover:text-slate-700 rounded"
+                aria-label={ar ? 'إغلاق' : 'Fermer'}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-md p-2.5 space-y-2 text-[11px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono-tab font-semibold text-slate-900 truncate">{depSourceInfra.code}</span>
+                <svg width="36" height="10" className="shrink-0" aria-hidden="true">
+                  <line
+                    x1="0"
+                    y1="5"
+                    x2="30"
+                    y2="5"
+                    stroke={NATURE_STYLES[depNature].color}
+                    strokeWidth="2.5"
+                    strokeDasharray={NATURE_STYLES[depNature].svgDash}
+                  />
+                  <polygon points="30,1 36,5 30,9" fill={NATURE_STYLES[depNature].color} />
+                </svg>
+                <span className="font-mono-tab font-semibold text-slate-900 truncate">{depTargetInfra.code}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-slate-500">
+                <span className="truncate">{depSourceInfra.name}</span>
+                <span className="truncate text-end">{depTargetInfra.name}</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleSwapDepDirection}
+                className="w-full flex items-center justify-center gap-1.5 py-1 border border-slate-200 bg-white rounded hover:bg-slate-100 text-slate-700"
+              >
+                <ArrowLeftRight className="w-3 h-3" />
+                {ar ? 'عكس الاتجاه (المنبع ↔ المصب)' : 'Inverser le sens (amont ↔ aval)'}
+              </button>
+            </div>
+
+            {depMsg && (
+              <div className={`text-xs rounded-md px-3 py-2 border ${depMsg.type === 'ok' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-red-50 border-red-200 text-red-900'}`}>
+                {depMsg.text}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveDrawnDependency} className="space-y-3 text-xs">
+              <label className="block text-slate-600">
+                {ar ? 'طبيعة الترابط' : 'Nature du couplage'}
+                <select
+                  value={depNature}
+                  onChange={(e) => setDepNature(e.target.value as ServiceDependency['nature'])}
+                  className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs bg-white text-slate-900"
+                >
+                  {(Object.keys(NATURE_DESCRIPTIONS) as Array<ServiceDependency['nature']>).map((nat) => (
+                    <option key={nat} value={nat}>
+                      {ar ? NATURE_DESCRIPTIONS[nat].ar : NATURE_DESCRIPTIONS[nat].fr}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block text-slate-600">
+                {ar ? `الخدمة المورّدة (${depSourceInfra.code})` : `Service amont (${depSourceInfra.code})`}
+                <select
+                  value={depUpstreamServiceId}
+                  onChange={(e) => setDepUpstreamServiceId(e.target.value)}
+                  disabled={depSourceServices.length === 0}
+                  className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
+                >
+                  {depSourceServices.length === 0 ? (
+                    <option value="">{ar ? 'لا توجد خدمة مرتبطة بهذه المنشأة' : 'Aucun service rattaché'}</option>
+                  ) : (
+                    depSourceServices.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.code} — {s.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </label>
+
+              <label className="block text-slate-600">
+                {ar ? `الخدمة التابعة (${depTargetInfra.code})` : `Service aval (${depTargetInfra.code})`}
+                <select
+                  value={depDownstreamServiceId}
+                  onChange={(e) => setDepDownstreamServiceId(e.target.value)}
+                  disabled={depTargetServices.length === 0}
+                  className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
+                >
+                  {depTargetServices.length === 0 ? (
+                    <option value="">{ar ? 'لا توجد خدمة مرتبطة بهذه المنشأة' : 'Aucun service rattaché'}</option>
+                  ) : (
+                    depTargetServices.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.code} — {s.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </label>
+
+              <div className="grid grid-cols-3 gap-2">
+                <label className="text-slate-600">
+                  {ar ? 'الشدّة' : 'Intensité'}
+                  <input
+                    type="number"
+                    min={0.05}
+                    max={1}
+                    step={0.05}
+                    value={depIntensity}
+                    onChange={(e) => setDepIntensity(Number(e.target.value))}
+                    className="mt-1 w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono-tab"
+                  />
+                </label>
+                <label className="text-slate-600">
+                  {ar ? 'العتبة' : 'Seuil'}
+                  <input
+                    type="number"
+                    min={0.1}
+                    max={0.95}
+                    step={0.05}
+                    value={depThreshold}
+                    onChange={(e) => setDepThreshold(Number(e.target.value))}
+                    className="mt-1 w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono-tab"
+                  />
+                </label>
+                <label className="text-slate-600">
+                  {ar ? 'الاستقلالية (س)' : 'Autonomie (h)'}
+                  <input
+                    type="number"
+                    min={0}
+                    max={168}
+                    step={1}
+                    value={depAutonomyHours}
+                    onChange={(e) => setDepAutonomyHours(Number(e.target.value))}
+                    className="mt-1 w-full border border-slate-200 rounded px-2 py-1 text-xs font-mono-tab"
+                  />
+                </label>
+              </div>
+
+              <label className="block text-slate-600">
+                {ar ? 'المبرر التقني' : 'Justification technique'}
+                <input
+                  type="text"
+                  value={depRationale}
+                  onChange={(e) => setDepRationale(e.target.value)}
+                  placeholder={ar ? 'مثال: خط نقل رئيسي أو ربط SCADA' : 'Ex. ligne HT principale ou liaison SCADA'}
+                  className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs"
+                />
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={closeDrawDepMode}
+                  className="px-3 py-1.5 border border-slate-200 rounded hover:bg-slate-50 text-slate-700"
+                >
+                  {ar ? 'إلغاء' : 'Annuler'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={depBusy || !depUpstreamServiceId || !depDownstreamServiceId || depUpstreamServiceId === depDownstreamServiceId}
+                  className="px-3.5 py-1.5 text-white rounded disabled:opacity-50 font-medium"
+                  style={{ backgroundColor: NATURE_STYLES[depNature].color }}
+                >
+                  {depBusy
+                    ? ar ? 'جارٍ الحفظ…' : 'Enregistrement…'
+                    : ar ? 'حفظ الرابط' : 'Enregistrer le lien'}
+                </button>
+              </div>
+            </form>
+          </aside>
+        )}
+
         {/* Right contextual inspector drawer */}
-        {selectedInfra && (
+        {!showDraftDrawer && !showDepDrawer && selectedInfra && (
           <aside className="w-[340px] max-w-[90vw] bg-white border-s border-slate-200 h-full overflow-y-auto p-4 flex flex-col gap-4 z-10">
             <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-200">
               <div>
@@ -764,13 +2328,78 @@ export function SigMapView({
                 </p>
               </div>
               <button
-                onClick={() => setSelectedId(null)}
+                onClick={() => {
+                  setSelectedId(null);
+                  setConfirmDeleteId(null);
+                  setDrawerMsg(null);
+                }}
                 className="p-1 text-slate-400 hover:text-slate-700 rounded"
                 aria-label={ar ? 'إغلاق البطاقة' : 'Fermer la fiche'}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {drawerMsg && (
+              <div className={`text-xs rounded-md px-3 py-2 border ${drawerMsg.type === 'ok' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-red-50 border-red-200 text-red-900'}`}>
+                {drawerMsg.text}
+              </div>
+            )}
+
+            {!selectedInfra.redacted && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  {confirmDeleteId === selectedInfra.id ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={drawerBusy}
+                        onClick={() => handleDeleteSelected(selectedInfra)}
+                        className="flex-1 py-1.5 text-xs font-medium bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50"
+                      >
+                        {ar ? 'تأكيد الحذف' : 'Confirmer suppression'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="px-3 py-1.5 text-xs border border-slate-200 rounded hover:bg-slate-50 text-slate-700"
+                      >
+                        {ar ? 'إلغاء' : 'Annuler'}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => startEditSelected(selectedInfra)}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs border border-slate-200 rounded hover:bg-slate-50 text-slate-700 font-medium"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        {ar ? 'تعديل / نقل' : 'Modifier / déplacer'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(selectedInfra.id)}
+                        className="flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs border border-red-200 text-red-700 rounded hover:bg-red-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        {ar ? 'حذف' : 'Supprimer'}
+                      </button>
+                    </>
+                  )}
+                </div>
+                {confirmDeleteId !== selectedInfra.id && (
+                  <button
+                    type="button"
+                    onClick={() => openDrawDepMode(selectedInfra.id)}
+                    className="w-full flex items-center justify-center gap-1.5 py-1.5 text-xs border border-[#1E40AF]/40 bg-blue-50 text-[#1E40AF] rounded hover:bg-blue-100 font-medium"
+                  >
+                    <GitBranch className="w-3.5 h-3.5" />
+                    {ar ? 'رسم رابط انطلاقًا من هذه المنشأة' : 'Tracer une dépendance depuis ce site'}
+                  </button>
+                )}
+              </div>
+            )}
 
             {selectedInfra.redacted ? (
               <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-3">

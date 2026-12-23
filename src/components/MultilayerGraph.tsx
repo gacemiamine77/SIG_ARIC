@@ -35,7 +35,7 @@ export function MultilayerGraph({
 }) {
   const { lang } = useUi();
   const ar = lang === 'ar';
-  const [selectedId, setSelectedId] = useState<string | null>('svc-ene-01');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [natureFilter, setNatureFilter] = useState<'ALL' | DependencyNature>('ALL');
 
   const cycleSet = useMemo(() => new Set(cycleServiceIds), [cycleServiceIds]);

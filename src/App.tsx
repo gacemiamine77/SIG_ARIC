@@ -1,43 +1,54 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
+  Check,
   Database,
   GitBranch,
   Languages,
   LayoutDashboard,
+  LogOut,
   Map as MapIcon,
-  Moon,
+  Palette,
   Play,
   Shield,
   SlidersHorizontal,
-  Sun,
 } from 'lucide-react';
-import { useUi } from './i18n/UiContext';
+import { APP_THEMES, useUi } from './i18n/UiContext';
 import {
   type ActorContext,
+  type AuthStatusPayload,
+  type AuthUser,
   type DependenciesPayload,
+  type InfrastructureWritePayload,
   type ReferencePayload,
   createDependency,
   createInfrastructure,
   createWmsLayer,
+  deleteInfrastructure,
   deleteWmsLayer,
   fetchAuditLogs,
+  fetchAuthStatus,
   fetchContinuityMeasures,
   fetchDependencies,
   fetchInfrastructures,
   fetchReference,
   fetchSimulationHistory,
   fetchWmsLayers,
+  logoutAdmin,
   runSimulation,
+  setUnauthorizedHandler,
   updateContinuityMeasureStatus,
   updateDependencyValidation,
+  updateInfrastructure,
   updateInfrastructureValidation,
+  updateSessionScope,
 } from './api';
 import type {
   AuditLogEntry,
   ContinuityMeasure,
   ContinuityMeasureStatus,
   ExternalWmsLayer,
+  HazardZone,
   InfrastructureRecord,
   SimulationApiResponse,
   SimulationRequest,
@@ -50,6 +61,7 @@ import { SimulationView } from './components/SimulationView';
 import { ResilienceView } from './components/ResilienceView';
 import { InventoryView } from './components/InventoryView';
 import { GovernanceView } from './components/GovernanceView';
+import { AuthGate } from './components/AuthGate';
 
 type TabId = 'dashboard' | 'map' | 'deps' | 'sim' | 'resilience' | 'inventory' | 'governance';
 
@@ -64,9 +76,14 @@ const NAV_ITEMS: Array<{ id: TabId; moduleTag: string; icon: typeof MapIcon }> =
 ];
 
 export default function App() {
-  const { lang, theme, t, toggleLang, toggleTheme } = useUi();
+  const { lang, theme, t, toggleLang, setTheme } = useUi();
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const [showThemeMenu, setShowThemeMenu] = useState(false);
   const [actor, setActor] = useState<ActorContext>({ role: 'ADMIN_SEC', wilayaScope: '' });
+
+  const [authStatus, setAuthStatus] = useState<AuthStatusPayload | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
 
   const [reference, setReference] = useState<ReferencePayload | null>(null);
   const [infrastructures, setInfrastructures] = useState<InfrastructureRecord[]>([]);
@@ -85,6 +102,38 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [simRunning, setSimRunning] = useState(false);
   const [simError, setSimError] = useState<string | null>(null);
+  const [hazardZone, setHazardZone] = useState<HazardZone | null>(null);
+  const [drawZoneRequestId, setDrawZoneRequestId] = useState(0);
+
+  const refreshAuthStatus = useCallback(async () => {
+    try {
+      const st = await fetchAuthStatus();
+      setAuthStatus(st);
+      if (!st.authenticated) {
+        setAuthUser(null);
+      }
+    } catch {
+      setAuthStatus({
+        configured: true,
+        needsSetup: false,
+        envPasswordActive: false,
+        authenticated: false,
+        user: null,
+      });
+    } finally {
+      setAuthChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setAuthUser(null);
+      setSimResult(null);
+      refreshAuthStatus();
+    });
+    refreshAuthStatus();
+    return () => setUnauthorizedHandler(null);
+  }, [refreshAuthStatus]);
 
   const loadAudit = useCallback(async (ctx: ActorContext) => {
     try {
@@ -99,6 +148,7 @@ export default function App() {
 
   const loadData = useCallback(
     async (ctx: ActorContext) => {
+      if (!authUser) return;
       setLoadError(null);
       try {
         const [ref, inf, deps, measures, hist, wms] = await Promise.all([
@@ -122,21 +172,23 @@ export default function App() {
         setLoading(false);
       }
     },
-    [sectorFilter, wilayaFilter, loadAudit],
+    [authUser, sectorFilter, wilayaFilter, loadAudit],
   );
 
   useEffect(() => {
+    if (!authUser) return;
     loadData(actor);
-  }, [actor, loadData]);
+  }, [authUser, actor, loadData]);
 
-  // Execute initial baseline simulation on first boot so map, resilience, and simulation views are rich immediately
+  // Execute initial baseline simulation once services exist in PostgreSQL
   useEffect(() => {
-    if (!reference || simResult) return;
+    if (!authUser || !reference || simResult || reference.services.length === 0) return;
+    const defaultTarget = reference.services[0];
     const defaultReq: SimulationRequest = {
-      scenarioName: 'Panne transformateur Poste Est — 24h',
+      scenarioName: `Simulation initiale — ${defaultTarget.name}`,
       events: [
         {
-          targetServiceId: 'svc-ene-01',
+          targetServiceId: defaultTarget.id,
           perturbationType: 'TECHNICAL_FAULT',
           startOffsetMin: 0,
           durationMin: 1440,
@@ -159,7 +211,7 @@ export default function App() {
       .catch(() => {
         // non-blocking on initial boot
       });
-  }, [reference, simResult, actor, loadAudit]);
+  }, [authUser, reference, simResult, actor, loadAudit]);
 
   const handleRunSimulation = async (req: SimulationRequest) => {
     setSimRunning(true);
@@ -177,18 +229,38 @@ export default function App() {
     }
   };
 
-  const handleAddInfrastructure = async (payload: {
-    name: string;
-    sectorCode: string;
-    wilayaCode: string;
-    communeCode: string;
-    lon: number;
-    lat: number;
-    classification: string;
-    autonomyHours: number;
-  }) => {
-    await createInfrastructure(actor, payload);
+  const handleAddInfrastructure = async (payload: InfrastructureWritePayload): Promise<InfrastructureRecord> => {
+    const created = await createInfrastructure(actor, payload);
     await loadData(actor);
+    return created;
+  };
+
+  const handleUpdateInfrastructure = async (id: string, payload: Partial<InfrastructureWritePayload>) => {
+    await updateInfrastructure(actor, id, payload);
+    await loadData(actor);
+  };
+
+  const handleDeleteInfrastructure = async (id: string) => {
+    await deleteInfrastructure(actor, id);
+    await loadData(actor);
+  };
+
+  const handleActorScopeChange = async (next: ActorContext) => {
+    const res = await updateSessionScope(next);
+    setAuthUser(res.user);
+    setActor({ role: res.user.role, wilayaScope: res.user.wilayaScope });
+  };
+
+  const handleLogout = async () => {
+    await logoutAdmin();
+    setAuthUser(null);
+    setReference(null);
+    setInfrastructures([]);
+    setDepsData(null);
+    setSimResult(null);
+    setAuditLogs([]);
+    setLoading(true);
+    await refreshAuthStatus();
   };
 
   const handleAddDependency = async (payload: {
@@ -242,6 +314,27 @@ export default function App() {
 
   const activeNav = NAV_ITEMS.find((n) => n.id === activeTab)!;
   const activeNavLabel = t.nav[activeNav.id];
+
+  if (authChecking || !authStatus) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F4F6F9] text-sm text-slate-500">
+        {t.loadingRef}
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    return (
+      <AuthGate
+        status={authStatus}
+        onAuthenticated={(user) => {
+          setLoading(true);
+          setAuthUser(user);
+          setActor({ role: user.role, wilayaScope: user.wilayaScope });
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-[#F4F6F9] text-slate-900">
@@ -299,9 +392,15 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden lg:inline text-xs font-mono-tab text-slate-500 whitespace-nowrap me-1">
-              {actor.role}{actor.wilayaScope ? ` · W${actor.wilayaScope}` : ` · ${t.wilayasCount}`}
-            </span>
+            <button
+              type="button"
+              onClick={() => setActiveTab('governance')}
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-xs font-mono-tab text-slate-700 hover:border-[#1E40AF] hover:text-[#1E40AF] transition-colors whitespace-nowrap me-1"
+              title={lang === 'ar' ? 'إدارة التطبيق والأدوار والحدود (M1)' : 'Ouvrir l’administration (M1)'}
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span>{actor.role}{actor.wilayaScope ? ` · W${actor.wilayaScope}` : ` · ${t.wilayasCount}`}</span>
+            </button>
             <button
               type="button"
               onClick={toggleLang}
@@ -311,21 +410,72 @@ export default function App() {
               <Languages className="w-3.5 h-3.5" />
               <span>{t.langSwitchLabel}</span>
             </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 border border-slate-200 bg-white rounded-md text-xs font-medium text-slate-700 hover:border-[#1E40AF] hover:text-[#1E40AF] transition-colors whitespace-nowrap shrink-0"
-              aria-label={theme === 'dark' ? 'Activer le thème clair' : 'Activer le thème sombre'}
-            >
-              {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{theme === 'dark' ? t.themeLightLabel : t.themeDarkLabel}</span>
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowThemeMenu((v) => !v)}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 border border-slate-200 bg-white rounded-md text-xs font-medium text-slate-700 hover:border-[#1E40AF] hover:text-[#1E40AF] transition-colors whitespace-nowrap shrink-0"
+                aria-label={lang === 'ar' ? 'تغيير نمط العرض' : 'Changer le thème d’affichage'}
+              >
+                <Palette className="w-3.5 h-3.5" />
+                <span
+                  className="inline-block w-2.5 h-2.5 rounded-full border border-slate-300"
+                  style={{ backgroundColor: APP_THEMES.find((th) => th.id === theme)?.swatchPrimary ?? '#1E40AF' }}
+                />
+                <span className="hidden sm:inline">
+                  {lang === 'ar'
+                    ? APP_THEMES.find((th) => th.id === theme)?.labelAr
+                    : APP_THEMES.find((th) => th.id === theme)?.labelFr}
+                </span>
+              </button>
+              {showThemeMenu && (
+                <div className="absolute end-0 mt-1.5 w-44 bg-white border border-slate-200 rounded-lg shadow-lg p-1.5 z-50 space-y-0.5">
+                  {APP_THEMES.map((th) => {
+                    const active = theme === th.id;
+                    return (
+                      <button
+                        key={th.id}
+                        type="button"
+                        onClick={() => {
+                          setTheme(th.id);
+                          setShowThemeMenu(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded text-xs transition-colors ${
+                          active ? 'bg-blue-50 text-[#1E40AF] font-medium' : 'text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span
+                            className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-slate-300"
+                            style={{ backgroundColor: th.swatchBg }}
+                          >
+                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: th.swatchPrimary }} />
+                          </span>
+                          <span>{lang === 'ar' ? th.labelAr : th.labelFr}</span>
+                        </span>
+                        {active && <Check className="w-3.5 h-3.5" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
             <button
               onClick={() => setActiveTab('sim')}
               className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1E40AF] text-white text-xs font-medium rounded-md hover:bg-[#1E3A8A] transition-colors whitespace-nowrap shrink-0"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t.configureSim}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 border border-slate-200 bg-white rounded-md text-xs font-medium text-slate-700 hover:border-red-300 hover:text-red-700 transition-colors whitespace-nowrap shrink-0"
+              title={lang === 'ar' ? 'تسجيل الخروج' : 'Se déconnecter'}
+              aria-label={lang === 'ar' ? 'تسجيل الخروج' : 'Se déconnecter'}
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{lang === 'ar' ? 'خروج' : 'Sortir'}</span>
             </button>
           </div>
         </header>
@@ -372,6 +522,7 @@ export default function App() {
                   dependencies={depsData.dependencies}
                   sectors={reference.sectors}
                   wilayas={reference.wilayas}
+                  communes={reference.communes}
                   corridors={reference.transportCorridors}
                   simulation={simResult?.baseline ?? null}
                   wmsLayers={wmsLayers}
@@ -381,23 +532,44 @@ export default function App() {
                   onWilayaFilter={setWilayaFilter}
                   onAddWmsLayer={handleAddWmsLayer}
                   onDeleteWmsLayer={handleDeleteWmsLayer}
+                  onCreateInfra={handleAddInfrastructure}
+                  onUpdateInfra={handleUpdateInfrastructure}
+                  onDeleteInfra={handleDeleteInfrastructure}
+                  onCreateDependency={handleAddDependency}
+                  hazardZone={hazardZone}
+                  onHazardZoneChange={setHazardZone}
+                  drawZoneRequestId={drawZoneRequestId}
+                  onSimulateHazardZone={() => setActiveTab('sim')}
                 />
               )}
               {activeTab === 'deps' && (
                 <DependenciesView
+                  actor={actor}
                   data={depsData}
                   services={reference.services}
+                  wilayas={reference.wilayas}
                   onAddDependency={handleAddDependency}
                   onValidateDependency={handleValidateDependency}
+                  onRefreshData={() => loadData(actor)}
                 />
               )}
               {activeTab === 'sim' && (
                 <SimulationView
                   services={reference.services}
+                  infrastructures={infrastructures}
+                  wilayas={reference.wilayas}
+                  communes={reference.communes}
                   result={simResult}
                   running={simRunning}
                   error={simError}
                   onRun={handleRunSimulation}
+                  hazardZone={hazardZone}
+                  onHazardZoneChange={setHazardZone}
+                  onViewOnMap={() => setActiveTab('map')}
+                  onDrawZoneOnMap={() => {
+                    setDrawZoneRequestId((n) => n + 1);
+                    setActiveTab('map');
+                  }}
                 />
               )}
               {activeTab === 'resilience' && (
@@ -418,6 +590,8 @@ export default function App() {
                   wilayas={reference.wilayas}
                   communes={reference.communes}
                   onCreate={handleAddInfrastructure}
+                  onUpdate={handleUpdateInfrastructure}
+                  onDelete={handleDeleteInfrastructure}
                   onImported={() => loadData(actor)}
                   onValidateInfra={handleValidateInfra}
                 />
@@ -425,13 +599,17 @@ export default function App() {
               {activeTab === 'governance' && (
                 <GovernanceView
                   actor={actor}
-                  onActorChange={setActor}
+                  authUser={authUser}
+                  onActorChange={handleActorScopeChange}
                   roles={reference.roles}
                   wilayas={reference.wilayas}
+                  communes={reference.communes}
                   dataVersions={reference.dataVersions}
                   auditLogs={auditLogs}
                   auditError={auditError}
                   onRefreshAudit={() => loadAudit(actor)}
+                  onRolesChanged={() => loadData(actor)}
+                  onReferenceChanged={() => loadData(actor)}
                 />
               )}
             </>

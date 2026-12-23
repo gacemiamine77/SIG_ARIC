@@ -10,6 +10,8 @@ export type PerturbationType =
   | 'ACCIDENTAL_FAILURE'
   | 'SUPPLY_INTERRUPTION'
   | 'ENVIRONMENTAL_EVENT'
+  | 'EARTHQUAKE'
+  | 'FLOOD'
   | 'EXTREME_WEATHER'
   | 'SERVICE_UNAVAILABILITY'
   | 'TRANSPORT_DISRUPTION'
@@ -25,22 +27,37 @@ export interface Sector {
   displayOrder: number;
 }
 
+export type MultiPolygonCoords = Array<Array<Array<[number, number]>>>;
+
+export interface HazardZone {
+  label: string;
+  source: 'RADIUS' | 'DRAWN' | 'GEOJSON' | 'COMMUNE' | 'WILAYA';
+  perturbationType: PerturbationType;
+  centerLonLat?: [number, number];
+  radiusKm?: number;
+  multiPolygon: MultiPolygonCoords;
+}
+
 export interface Wilaya {
   code: string;
   nameFr: string;
+  nameAr?: string;
   regionCode: string;
   metricCrsEpsg: number;
   populationEst: number;
   areaKm2: number;
   centerLonLat: [number, number];
+  boundary?: MultiPolygonCoords;
 }
 
 export interface Commune {
   code: string;
   wilayaCode: string;
   nameFr: string;
+  nameAr?: string;
   populationEst: number;
   centerLonLat: [number, number];
+  boundary?: MultiPolygonCoords;
 }
 
 export interface RoleDefinition {
@@ -49,6 +66,17 @@ export interface RoleDefinition {
   description: string;
   maxClassification: SecurityClassification;
   permissions: string[];
+}
+
+export interface ManagedUserAccount {
+  id: string;
+  username: string;
+  displayName: string;
+  role: RoleCode;
+  wilayaScope: string;
+  active: boolean;
+  createdAt: string;
+  isPrimaryAdmin?: boolean;
 }
 
 export interface DataVersion {
@@ -414,6 +442,16 @@ export interface ImportPreviewItem {
   isSynthetic: boolean;
 }
 
+export interface ImportDependencyPreviewItem {
+  upstreamCode: string;
+  downstreamCode: string;
+  nature: DependencyNature;
+  intensity: number;
+  threshold: number;
+  autonomyHours: number;
+  rationale: string;
+}
+
 export interface ImportBatchResponse {
   dryRun: boolean;
   format: 'geojson' | 'csv';
@@ -424,6 +462,21 @@ export interface ImportBatchResponse {
   insertedCount: number;
   isSynthetic: boolean;
   preview: ImportPreviewItem[];
+  errors: ImportValidationError[];
+  dependenciesValidCount?: number;
+  dependenciesInsertedCount?: number;
+  dependencyPreview?: ImportDependencyPreviewItem[];
+}
+
+export interface ImportDependencyBatchResponse {
+  dryRun: boolean;
+  checksumSha256: string;
+  totalRows: number;
+  validCount: number;
+  rejectedCount: number;
+  insertedCount: number;
+  isSynthetic: boolean;
+  preview: ImportDependencyPreviewItem[];
   errors: ImportValidationError[];
 }
 

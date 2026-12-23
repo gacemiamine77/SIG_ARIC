@@ -49,7 +49,7 @@ export function ResilienceRadarChart({
         viewBox={`0 0 ${size} ${size}`}
         className="w-full max-w-[330px] h-auto"
         role="img"
-        aria-label={ar ? 'مخطط رادار المرونة ذو 8 أبعاد' : 'Profil de résilience à 8 dimensions'}
+        aria-label={ar ? 'مخطط رادار الصمود ذو 8 أبعاد' : 'Profil de résilience à 8 dimensions'}
       >
         {levels.map((lvl) => {
           const pts = DIMENSION_LABELS.map((_, i) => {

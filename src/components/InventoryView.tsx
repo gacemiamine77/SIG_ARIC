@@ -1,8 +1,14 @@
 import { useState } from 'react';
-import { CheckCircle2, Download, Plus, Search, Upload, X } from 'lucide-react';
-import { type ActorContext, importInfrastructuresBatch } from '../api';
+import { CheckCircle2, Download, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import {
+  type ActorContext,
+  type InfrastructureWritePayload,
+  type SampleGeoJsonPack,
+  fetchSampleGeoJson,
+  importInfrastructuresBatch,
+} from '../api';
 import { useUi } from '../i18n/UiContext';
-import type { Commune, ImportBatchResponse, InfrastructureRecord, Sector, Wilaya } from '../shared/types';
+import type { Commune, ImportBatchResponse, InfrastructureRecord, OperationalState, Sector, Wilaya } from '../shared/types';
 
 const CSV_TEMPLATE = [
   'code,name,sectorCode,wilayaCode,communeName,lon,lat,classification,autonomyHours,ownerName',
@@ -55,6 +61,8 @@ export function InventoryView({
   wilayas,
   communes,
   onCreate,
+  onUpdate,
+  onDelete,
   onImported,
   onValidateInfra,
 }: {
@@ -63,16 +71,9 @@ export function InventoryView({
   sectors: Sector[];
   wilayas: Wilaya[];
   communes: Commune[];
-  onCreate: (payload: {
-    name: string;
-    sectorCode: string;
-    wilayaCode: string;
-    communeCode: string;
-    lon: number;
-    lat: number;
-    classification: string;
-    autonomyHours: number;
-  }) => Promise<void>;
+  onCreate: (payload: InfrastructureWritePayload) => Promise<void | InfrastructureRecord>;
+  onUpdate: (id: string, payload: Partial<InfrastructureWritePayload>) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
   onImported: () => Promise<void>;
   onValidateInfra: (id: string, status: 'PENDING_REVIEW' | 'VALIDATED' | 'REJECTED') => Promise<void>;
 }) {
@@ -82,14 +83,19 @@ export function InventoryView({
   const [sectorFilter, setSectorFilter] = useState('ALL');
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState(false);
 
   const [name, setName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
   const [sectorCode, setSectorCode] = useState('ENE');
   const [wilayaCode, setWilayaCode] = useState('16');
   const [communeCode, setCommuneCode] = useState('1601');
   const [lon, setLon] = useState(3.10);
   const [lat, setLat] = useState(36.73);
   const [classification, setClassification] = useState('N1_RESTRICTED');
+  const [currentState, setCurrentState] = useState<OperationalState>('OPERATIONAL');
   const [autonomyHours, setAutonomyHours] = useState(12);
   const [formMsg, setFormMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -121,19 +127,96 @@ export function InventoryView({
 
   const wilayaCommunes = communes.filter((c) => c.wilayaCode === wilayaCode);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const resetForm = () => {
+    setEditingId(null);
+    setName('');
+    setOwnerName('');
+    setSectorCode('ENE');
+    setWilayaCode('16');
+    setCommuneCode('1601');
+    setLon(3.10);
+    setLat(36.73);
+    setClassification('N1_RESTRICTED');
+    setCurrentState('OPERATIONAL');
+    setAutonomyHours(12);
+  };
+
+  const startEdit = (inf: InfrastructureRecord) => {
+    const backup = inf.components.find((c) => c.isBackup) ?? inf.components[0];
+    setShowImport(false);
+    setConfirmDeleteId(null);
+    setEditingId(inf.id);
+    setName(inf.name);
+    setOwnerName(inf.ownerName);
+    setSectorCode(inf.sectorCode);
+    setWilayaCode(inf.wilayaCode);
+    setCommuneCode(inf.communeCode);
+    setLon(Number(inf.lonLat[0].toFixed(5)));
+    setLat(Number(inf.lonLat[1].toFixed(5)));
+    setClassification(inf.classification);
+    setCurrentState(inf.currentState);
+    setAutonomyHours(backup?.autonomyHours ?? 12);
+    setShowAdd(true);
+    setFormMsg(null);
+  };
+
+  const handleSubmitInfra = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormMsg(null);
+    setBusyAction(true);
     try {
-      await onCreate({ name, sectorCode, wilayaCode, communeCode, lon, lat, classification, autonomyHours });
-      setName('');
-      setFormMsg({
-        type: 'ok',
-        text: ar ? 'تمت إضافة المنشأة (قيد المراجعة).' : 'Infrastructure ajoutée (en attente de validation).',
-      });
+      const payload: InfrastructureWritePayload = {
+        name,
+        ownerName: ownerName.trim() || undefined,
+        sectorCode,
+        wilayaCode,
+        communeCode,
+        lon,
+        lat,
+        classification,
+        currentState,
+        autonomyHours,
+      };
+      if (editingId) {
+        await onUpdate(editingId, payload);
+        setFormMsg({
+          type: 'ok',
+          text: ar ? 'تم تحديث المنشأة بنجاح.' : 'Infrastructure mise à jour avec succès.',
+        });
+      } else {
+        await onCreate(payload);
+        setFormMsg({
+          type: 'ok',
+          text: ar ? 'تمت إضافة المنشأة (قيد المراجعة).' : 'Infrastructure ajoutée (en attente de validation).',
+        });
+      }
+      resetForm();
       setShowAdd(false);
     } catch (err) {
       setFormMsg({ type: 'err', text: err instanceof Error ? err.message : ar ? 'خطأ.' : 'Erreur.' });
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleConfirmDelete = async (inf: InfrastructureRecord) => {
+    setFormMsg(null);
+    setBusyAction(true);
+    try {
+      await onDelete(inf.id);
+      setConfirmDeleteId(null);
+      if (editingId === inf.id) {
+        resetForm();
+        setShowAdd(false);
+      }
+      setFormMsg({
+        type: 'ok',
+        text: ar ? `تم حذف المنشأة ${inf.code}.` : `Infrastructure ${inf.code} supprimée.`,
+      });
+    } catch (err) {
+      setFormMsg({ type: 'err', text: err instanceof Error ? err.message : ar ? 'تعذّر الحذف.' : 'Suppression refusée.' });
+    } finally {
+      setBusyAction(false);
     }
   };
 
@@ -242,8 +325,13 @@ export function InventoryView({
           </button>
           <button
             onClick={() => {
-              setShowAdd((v) => !v);
-              setShowImport(false);
+              if (showAdd && !editingId) {
+                setShowAdd(false);
+              } else {
+                resetForm();
+                setShowAdd(true);
+                setShowImport(false);
+              }
             }}
             className="flex items-center gap-1.5 text-xs px-3.5 py-2 bg-[#1E40AF] text-white rounded-md hover:bg-[#1E3A8A] whitespace-nowrap"
           >
@@ -267,15 +355,9 @@ export function InventoryView({
                 {ar ? 'استيراد محكوم GeoJSON / CSV (تحقق خادم + SHA-256)' : 'Import contrôlé GeoJSON / CSV (pré-validation serveur + SHA-256)'}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                {ar ? (
-                  <>
-                    حمّل دفعة أصول حقيقية أو تجريبية (EPSG:4326، نقاط أو مضلعات، بحد أقصى 200 صف). ملاحظة: في هذا النموذج الأولي تُحفظ الاستيرادات في ذاكرة الخادم؛ وللحفظ الدائم في PostgreSQL/PostGIS استخدم <span className="font-mono-tab">database/scripts/import_and_update.py</span>.
-                  </>
-                ) : (
-                  <>
-                    Chargez un lot d’actifs réels ou de test (EPSG:4326, Points ou Polygones, max 200 lignes par lot). Note : dans ce prototype web, les imports restent en mémoire serveur jusqu’au redémarrage ; pour persister en PostgreSQL/PostGIS, utilisez <span className="font-mono-tab">database/scripts/import_and_update.py</span>.
-                  </>
-                )}
+                {ar
+                  ? 'حمّل ملف GeoJSON أو CSV (EPSG:4326، نقاط أصول و/أو خطوط ترابط LineString، بحد أقصى 200 صف). بعد التحقق والدمج تُحفظ الأصول والترابطات مباشرة في PostgreSQL.'
+                  : 'Chargez un fichier GeoJSON ou CSV (EPSG:4326, Points/Polygones d’actifs et/ou LineString de dépendances, max 200 entités). Une fois validées et intégrées, les données sont enregistrées directement dans PostgreSQL.'}
               </p>
             </div>
             <button
@@ -324,7 +406,56 @@ export function InventoryView({
                 <Download className="w-3 h-3" />
                 {ar ? 'نموذج GeoJSON' : 'Modèle GeoJSON'}
               </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setImportError(null);
+                  try {
+                    const text = await fetchSampleGeoJson('oran-31');
+                    downloadTemplate(text, 'sigaric_oran_arzew_scenario.geojson', 'application/geo+json;charset=utf-8');
+                  } catch (err) {
+                    setImportError(err instanceof Error ? err.message : ar ? 'تعذّر التحميل.' : 'Impossible de télécharger le fichier.');
+                  }
+                }}
+                className="flex items-center gap-1 text-[11px] px-2.5 py-1.5 border border-[#1E40AF]/40 bg-blue-50 rounded hover:bg-blue-100 text-[#1E40AF] font-medium whitespace-nowrap"
+              >
+                <Download className="w-3 h-3" />
+                {ar ? 'وهران 31' : 'Oran (31)'}
+              </button>
             </div>
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-md p-3 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-medium text-slate-700 me-1">
+              {ar ? 'حزم التجربة GeoJSON :' : 'Jeux de démo GeoJSON :'}
+            </span>
+            {(
+              [
+                { pack: 'alger-16', file: 'sigaric_alger_16_demo.geojson', fr: 'Alger (16)', ar: 'الجزائر (16)' },
+                { pack: 'blida-09', file: 'sigaric_blida_09_demo.geojson', fr: 'Blida (09)', ar: 'البليدة (09)' },
+                { pack: 'boumerdes-35', file: 'sigaric_boumerdes_35_demo.geojson', fr: 'Boumerdès (35)', ar: 'بومرداس (35)' },
+                { pack: 'interdependances', file: 'sigaric_interdependances_demo.geojson', fr: 'Interdépendances (LineString)', ar: 'الترابطات (LineString)' },
+                { pack: 'centre-complet', file: 'sigaric_centre_complet_demo.geojson', fr: 'Complet (16+09+35 + liens)', ar: 'كامل (16+09+35 + روابط)' },
+              ] as Array<{ pack: SampleGeoJsonPack; file: string; fr: string; ar: string }>
+            ).map((item) => (
+              <button
+                key={item.pack}
+                type="button"
+                onClick={async () => {
+                  setImportError(null);
+                  try {
+                    const text = await fetchSampleGeoJson(item.pack);
+                    downloadTemplate(text, item.file, 'application/geo+json;charset=utf-8');
+                  } catch (err) {
+                    setImportError(err instanceof Error ? err.message : ar ? 'تعذّر التحميل.' : 'Impossible de télécharger le fichier.');
+                  }
+                }}
+                className="flex items-center gap-1 text-[11px] px-2.5 py-1 border border-slate-200 bg-white rounded hover:bg-slate-100 text-slate-700 whitespace-nowrap"
+              >
+                <Download className="w-3 h-3 text-[#1E40AF]" />
+                {ar ? item.ar : item.fr}
+              </button>
+            ))}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -345,7 +476,7 @@ export function InventoryView({
                 {ar ? 'إعادة التحقق (تجريبي)' : 'Re-valider (dry-run)'}
               </button>
             )}
-            {importResult && importResult.dryRun && importResult.validCount > 0 && (
+            {importResult && importResult.dryRun && (importResult.validCount > 0 || (importResult.dependenciesValidCount ?? 0) > 0) && (
               <button
                 type="button"
                 disabled={importBusy}
@@ -354,8 +485,8 @@ export function InventoryView({
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {ar
-                  ? `دمج ${importResult.validCount} منشأة في النظام الجغرافي`
-                  : `Intégrer ${importResult.validCount} actif(s) dans le SIG`}
+                  ? `دمج ${importResult.validCount} منشأة${(importResult.dependenciesValidCount ?? 0) > 0 ? ` و${importResult.dependenciesValidCount} علاقة` : ''} في PostgreSQL`
+                  : `Intégrer ${importResult.validCount} actif(s)${(importResult.dependenciesValidCount ?? 0) > 0 ? ` et ${importResult.dependenciesValidCount} dépendance(s)` : ''} dans PostgreSQL`}
               </button>
             )}
           </div>
@@ -369,18 +500,18 @@ export function InventoryView({
           {importResult && (
             <div className="space-y-3 pt-1">
               <div className={`text-xs rounded-md px-3.5 py-2.5 border flex flex-wrap items-center justify-between gap-2 ${
-                importResult.insertedCount > 0
+                importResult.insertedCount > 0 || (importResult.dependenciesInsertedCount ?? 0) > 0
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                   : 'bg-blue-50 border-blue-200 text-slate-800'
               }`}>
                 <span>
                   {importResult.dryRun
                     ? ar
-                      ? `تحقق مسبق ${importResult.format.toUpperCase()} : ${importResult.validCount} صالح، ${importResult.rejectedCount} مرفوض من أصل ${importResult.totalRows}.`
-                      : `Pré-validation ${importResult.format.toUpperCase()} : ${importResult.validCount} valide(s), ${importResult.rejectedCount} rejeté(s) sur ${importResult.totalRows}.`
+                      ? `تحقق مسبق ${importResult.format.toUpperCase()} : ${importResult.validCount} منشأة صالحة${(importResult.dependenciesValidCount ?? 0) > 0 ? `، ${importResult.dependenciesValidCount} علاقة صالحة` : ''}، ${importResult.rejectedCount} مرفوض من أصل ${importResult.totalRows}.`
+                      : `Pré-validation ${importResult.format.toUpperCase()} : ${importResult.validCount} actif(s) valide(s)${(importResult.dependenciesValidCount ?? 0) > 0 ? `, ${importResult.dependenciesValidCount} dépendance(s) valide(s)` : ''}, ${importResult.rejectedCount} rejeté(s) sur ${importResult.totalRows}.`
                     : ar
-                      ? `اكتمل الاستيراد : تم دمج ${importResult.insertedCount} منشأة في الخريطة والمرجع (${importResult.isSynthetic ? 'اصطناعية' : 'حقيقية قيد المراجعة'}).`
-                      : `Import terminé : ${importResult.insertedCount} actif(s) intégré(s) dans la carte et le référentiel (${importResult.isSynthetic ? 'Synthétique' : 'Réel en revue'}).`}
+                      ? `تم الحفظ في PostgreSQL : ${importResult.insertedCount} منشأة${(importResult.dependenciesInsertedCount ?? 0) > 0 ? ` و${importResult.dependenciesInsertedCount} علاقة` : ''} (${importResult.isSynthetic ? 'اصطناعية' : 'حقيقية قيد المراجعة'}).`
+                      : `Import enregistré dans PostgreSQL : ${importResult.insertedCount} actif(s)${(importResult.dependenciesInsertedCount ?? 0) > 0 ? ` et ${importResult.dependenciesInsertedCount} dépendance(s)` : ''} (${importResult.isSynthetic ? 'Synthétique' : 'Réel en revue'}).`}
                 </span>
                 <span className="font-mono-tab text-[11px] opacity-80" dir="ltr">
                   SHA-256: {importResult.checksumSha256.slice(0, 12)}
@@ -434,7 +565,25 @@ export function InventoryView({
       )}
 
       {showAdd && (
-        <form onSubmit={handleCreate} className="bg-white border border-slate-200 rounded-lg p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <form onSubmit={handleSubmitInfra} className="bg-white border border-slate-200 rounded-lg p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="sm:col-span-2 lg:col-span-4 flex items-center justify-between border-b border-slate-200 pb-2.5">
+            <h3 className="text-sm font-semibold text-slate-900">
+              {editingId
+                ? ar ? 'تعديل المنشأة' : 'Modifier l’infrastructure'
+                : ar ? 'إضافة منشأة جديدة' : 'Nouvelle infrastructure'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => {
+                resetForm();
+                setShowAdd(false);
+              }}
+              className="p-1 text-slate-400 hover:text-slate-700"
+              aria-label={ar ? 'إغلاق النموذج' : 'Fermer le formulaire'}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
           <label className="text-xs text-slate-600 lg:col-span-2">
             {ar ? 'اسم المنشأة' : 'Nom de l’infrastructure'}
             <input
@@ -490,22 +639,54 @@ export function InventoryView({
           </label>
           <label className="text-xs text-slate-600">
             {ar ? 'خط الطول (WGS84)' : 'Longitude (WGS84)'}
-            <input type="number" step="0.001" value={lon} onChange={(e) => setLon(Number(e.target.value))} className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs font-mono-tab" />
+            <input type="number" step="any" value={lon} onChange={(e) => setLon(Number(e.target.value))} dir="ltr" className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs font-mono-tab" />
           </label>
           <label className="text-xs text-slate-600">
             {ar ? 'خط العرض (WGS84)' : 'Latitude (WGS84)'}
-            <input type="number" step="0.001" value={lat} onChange={(e) => setLat(Number(e.target.value))} className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs font-mono-tab" />
+            <input type="number" step="any" value={lat} onChange={(e) => setLat(Number(e.target.value))} dir="ltr" className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs font-mono-tab" />
+          </label>
+          <label className="text-xs text-slate-600">
+            {ar ? 'الجهة المسيرة' : 'Gestionnaire'}
+            <input
+              value={ownerName}
+              onChange={(e) => setOwnerName(e.target.value)}
+              placeholder={ar ? 'مثال: سونلغاز' : 'Ex. Opérateur énergie'}
+              className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs"
+            />
+          </label>
+          <label className="text-xs text-slate-600">
+            {ar ? 'الحالة التشغيلية' : 'État opérationnel'}
+            <select value={currentState} onChange={(e) => setCurrentState(e.target.value as OperationalState)} className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs bg-white">
+              <option value="OPERATIONAL">{ar ? 'قيد الخدمة' : 'Opérationnel'}</option>
+              <option value="DEGRADED">{ar ? 'متدهور' : 'Dégradé'}</option>
+              <option value="MAINTENANCE">{ar ? 'صيانة' : 'Maintenance'}</option>
+              <option value="STANDBY">{ar ? 'احتياطي' : 'En réserve'}</option>
+              <option value="OUT_OF_SERVICE">{ar ? 'خارج الخدمة' : 'Hors service'}</option>
+            </select>
           </label>
           <label className="text-xs text-slate-600">
             {ar ? 'استقلالية الاحتياطي (س)' : 'Autonomie secours (h)'}
             <input type="number" min={0} max={240} value={autonomyHours} onChange={(e) => setAutonomyHours(Number(e.target.value))} className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs font-mono-tab" />
           </label>
-          <div className="sm:col-span-2 lg:col-span-3 flex items-end justify-end gap-2">
-            <button type="button" onClick={() => setShowAdd(false)} className="px-3 py-1.5 text-xs border border-slate-200 rounded hover:bg-slate-50">
+          <div className="flex items-end justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                resetForm();
+                setShowAdd(false);
+              }}
+              className="px-3 py-1.5 text-xs border border-slate-200 rounded hover:bg-slate-50"
+            >
               {ar ? 'إلغاء' : 'Annuler'}
             </button>
-            <button type="submit" className="px-4 py-1.5 text-xs bg-[#1E40AF] text-white rounded hover:bg-[#1E3A8A]">
-              {ar ? 'حفظ' : 'Enregistrer'}
+            <button
+              type="submit"
+              disabled={busyAction}
+              className="px-4 py-1.5 text-xs bg-[#1E40AF] text-white rounded hover:bg-[#1E3A8A] disabled:opacity-50"
+            >
+              {editingId
+                ? ar ? 'حفظ التعديلات' : 'Mettre à jour'
+                : ar ? 'حفظ' : 'Enregistrer'}
             </button>
           </div>
         </form>
@@ -550,7 +731,8 @@ export function InventoryView({
                 <th className="text-end px-3 py-2.5 font-medium">{ar ? 'الحرجية' : 'Criticité'}</th>
                 <th className="text-end px-3 py-2.5 font-medium">{ar ? 'الجودة' : 'Qualité'}</th>
                 <th className="text-start px-3 py-2.5 font-medium">{ar ? 'المصدر' : 'Origine'}</th>
-                <th className="text-start px-4 py-2.5 font-medium">{ar ? 'التحقق' : 'Validation'}</th>
+                <th className="text-start px-3 py-2.5 font-medium">{ar ? 'التحقق' : 'Validation'}</th>
+                <th className="text-end px-4 py-2.5 font-medium">{ar ? 'إجراءات' : 'Actions'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -574,7 +756,7 @@ export function InventoryView({
                   <td className={`px-3 py-2.5 whitespace-nowrap ${inf.isSynthetic ? 'text-slate-500' : 'text-[#1E40AF] font-medium'}`}>
                     {inf.isSynthetic ? (ar ? 'اصطناعية' : 'Synthétique') : ar ? 'حقيقية ميدانية' : 'Réel terrain'}
                   </td>
-                  <td className="px-4 py-2 whitespace-nowrap">
+                  <td className="px-3 py-2 whitespace-nowrap">
                     <select
                       aria-label={ar ? `حالة التحقق للمنشأة ${inf.code}` : `Statut de validation pour ${inf.code}`}
                       value={
@@ -614,6 +796,50 @@ export function InventoryView({
                       <option value="VALIDATED">{ar ? 'معتمد' : 'Validé'}</option>
                       <option value="REJECTED">{ar ? 'مرفوض' : 'Rejeté'}</option>
                     </select>
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap text-end">
+                    {inf.redacted ? (
+                      <span className="text-[11px] text-slate-400">—</span>
+                    ) : confirmDeleteId === inf.id ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => handleConfirmDelete(inf)}
+                          className="px-2 py-1 text-[11px] font-medium bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50"
+                        >
+                          {ar ? 'تأكيد' : 'Confirmer'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1 text-[11px] border border-slate-200 rounded hover:bg-slate-50 text-slate-700"
+                        >
+                          {ar ? 'إلغاء' : 'Non'}
+                        </button>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => startEdit(inf)}
+                          className="p-1.5 text-slate-500 hover:text-[#1E40AF] hover:bg-blue-50 rounded transition-colors"
+                          title={ar ? 'تعديل' : 'Modifier'}
+                          aria-label={ar ? `تعديل ${inf.code}` : `Modifier ${inf.code}`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(inf.id)}
+                          className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors"
+                          title={ar ? 'حذف' : 'Supprimer'}
+                          aria-label={ar ? `حذف ${inf.code}` : `Supprimer ${inf.code}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}

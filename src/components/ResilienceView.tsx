@@ -252,7 +252,7 @@ export function ResilienceView({
       <div className="p-6 max-w-[1380px] mx-auto">
         <div className="bg-white border border-slate-200 rounded-lg p-10 text-center text-sm text-slate-500">
           {ar
-            ? 'شغّل محاكاة لحساب الأبعاد الثمانية ومنحنى المرونة الزمني.'
+            ? 'شغّل محاكاة لحساب الأبعاد الثمانية ومنحنى الصمود الزمني.'
             : 'Exécutez une simulation pour calculer les 8 dimensions et la courbe de résilience temporelle.'}
         </div>
       </div>
@@ -264,7 +264,7 @@ export function ResilienceView({
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
           <h2 className="text-xl font-semibold text-slate-900">
-            {ar ? 'تقييم المرونة ودعم اتخاذ القرار (M8–M10)' : 'Évaluation de la résilience & aide à la décision (M8–M10)'}
+            {ar ? 'تقييم الصمود ودعم اتخاذ القرار (M8–M10)' : 'Évaluation de la résilience & aide à la décision (M8–M10)'}
           </h2>
           <p className="text-sm text-slate-600 mt-1">
             {ar
@@ -363,7 +363,7 @@ export function ResilienceView({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
-                {ar ? 'الأداء الزمني Q(t) — مثلث المرونة' : 'Performance temporelle Q(t) — Triangle de résilience'}
+                {ar ? 'الأداء الزمني Q(t) — مثلث الصمود' : 'Performance temporelle Q(t) — Triangle de résilience'}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 {ar
@@ -513,7 +513,7 @@ export function ResilienceView({
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
               {ar
-                ? 'اختر عمليتي محاكاة مؤرشفتين لقياس الفارق في المرونة والآثار الإقليمية.'
+                ? 'اختر عمليتي محاكاة مؤرشفتين لقياس الفارق في الصمود والآثار الإقليمية.'
                 : 'Sélectionnez deux exécutions archivées pour mesurer l’écart de résilience et de conséquences territoriales.'}
             </p>
           </div>
