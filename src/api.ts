@@ -243,7 +243,7 @@ export async function updateRoleConfig(
 }
 
 export async function fetchReference(actor: ActorContext): Promise<ReferencePayload> {
-  const res = await fetch('/api/v1/reference', { headers: buildHeaders(actor) });
+  const res = await fetch('/api/v1/reference', { headers: buildHeaders(actor), cache: 'no-store' });
   return handleJson<ReferencePayload>(res);
 }
 
@@ -255,7 +255,10 @@ export async function fetchInfrastructures(
   if (params?.sector && params.sector !== 'ALL') qs.set('sector', params.sector);
   if (params?.wilaya && params.wilaya !== 'ALL') qs.set('wilaya', params.wilaya);
   if (params?.q) qs.set('q', params.q);
-  const res = await fetch(`/api/v1/infrastructures?${qs.toString()}`, { headers: buildHeaders(actor) });
+  const res = await fetch(`/api/v1/infrastructures?${qs.toString()}`, {
+    headers: buildHeaders(actor),
+    cache: 'no-store',
+  });
   return handleJson(res);
 }
 
@@ -576,6 +579,7 @@ export async function importBoundariesRef(payload: {
 }): Promise<{
   level: 'COMMUNE' | 'WILAYA';
   updatedCount: number;
+  createdCount?: number;
   updatedCodes: string[];
   unmatchedCount: number;
   unmatched: string[];
@@ -609,3 +613,23 @@ export async function deleteCommuneBoundaryRef(code: string): Promise<{ code: st
   return handleJson(res);
 }
 
+export async function fetchDatabaseResetSummary(): Promise<import('./shared/types').DatabaseResetSummary> {
+  const res = await fetch('/api/v1/admin/reset-summary', {
+    headers: buildHeaders(),
+  });
+  return handleJson(res);
+}
+
+export async function resetDatabaseAdmin(payload: {
+  scopes: import('./shared/types').DatabaseResetScope[];
+  approved: boolean;
+  confirmationText: string;
+  password: string;
+}): Promise<import('./shared/types').DatabaseResetResponse> {
+  const res = await fetch('/api/v1/admin/reset-database', {
+    method: 'POST',
+    headers: buildHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return handleJson(res);
+}

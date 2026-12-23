@@ -493,4 +493,26 @@ export interface ExternalWmsLayer {
   addedAt: string;
 }
 
+export type DatabaseResetScope =
+  | 'scenarios'
+  | 'dependencies'
+  | 'infrastructures'
+  | 'continuityMeasures'
+  | 'boundaries'
+  | 'communes'
+  | 'wilayas'
+  | 'wmsLayers'
+  | 'auditLogs';
 
+export interface DatabaseResetSummary {
+  postgresConnected: boolean;
+  counts: Record<DatabaseResetScope, number>;
+}
+
+export interface DatabaseResetResponse {
+  ok: boolean;
+  resetScopes: DatabaseResetScope[];
+  deletedCounts: Record<string, number>;
+  postgresApplied: boolean;
+  auditMessage: string;
+}

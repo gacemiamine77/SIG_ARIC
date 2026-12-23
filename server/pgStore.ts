@@ -3,6 +3,7 @@ import type {
   AlternativeService,
   AuditLogEntry,
   Commune,
+  DatabaseResetScope,
   ExternalWmsLayer,
   InfrastructureRecord,
   MultiPolygonCoords,
@@ -32,6 +33,12 @@ export interface PgManagedUser {
   createdAt: string;
 }
 
+export interface PgAdminCredential {
+  username: string;
+  saltHex: string;
+  hashHex: string;
+}
+
 export interface LoadedPgState {
   sectors: Sector[];
   wilayas: Wilaya[];
@@ -44,6 +51,7 @@ export interface LoadedPgState {
   auditLogs: AuditLogEntry[];
   managedUsers: PgManagedUser[];
   wmsLayers: ExternalWmsLayer[];
+  adminCredential: PgAdminCredential | null;
 }
 
 const KNOWN_WILAYA_CENTERS: Record<string, [number, number]> = {
@@ -370,7 +378,7 @@ export async function loadAllFromPostgres(
         w.area_km2,
         ST_X(b.centroid) AS lon,
         ST_Y(b.centroid) AS lat,
-        ST_AsGeoJSON(b.geom) AS boundary_geojson
+        ST_AsGeoJSON(ST_SimplifyPreserveTopology(b.geom, 0.001), 5) AS boundary_geojson
       FROM territorial.wilayas w
       JOIN territorial.regions r ON r.id = w.region_id
       LEFT JOIN territorial.administrative_boundaries b
@@ -396,7 +404,7 @@ export async function loadAllFromPostgres(
         c.population_est,
         ST_X(b.centroid) AS lon,
         ST_Y(b.centroid) AS lat,
-        ST_AsGeoJSON(b.geom) AS boundary_geojson
+        ST_AsGeoJSON(ST_SimplifyPreserveTopology(b.geom, 0.001), 5) AS boundary_geojson
       FROM territorial.communes c
       JOIN territorial.wilayas w ON w.id = c.wilaya_id
       LEFT JOIN territorial.administrative_boundaries b
@@ -880,6 +888,26 @@ export async function loadAllFromPostgres(
       ? wmsRes.rows[0].payload.items
       : [];
 
+    // 11. Persisted primary admin credential hash (never plaintext)
+    const adminRes = await client.query<{ payload: Partial<PgAdminCredential> }>(
+      `SELECT payload FROM governance.web_kv_store WHERE key = 'admin_credential' LIMIT 1`,
+    );
+    const rawAdmin = adminRes.rows[0]?.payload;
+    const adminCredential: PgAdminCredential | null =
+      rawAdmin &&
+      typeof rawAdmin.username === 'string' &&
+      rawAdmin.username.trim().length >= 2 &&
+      typeof rawAdmin.saltHex === 'string' &&
+      rawAdmin.saltHex.length >= 16 &&
+      typeof rawAdmin.hashHex === 'string' &&
+      rawAdmin.hashHex.length >= 64
+        ? {
+            username: rawAdmin.username.trim(),
+            saltHex: rawAdmin.saltHex,
+            hashHex: rawAdmin.hashHex,
+          }
+        : null;
+
     pgActive = true;
     return {
       sectors,
@@ -893,6 +921,7 @@ export async function loadAllFromPostgres(
       auditLogs,
       managedUsers,
       wmsLayers,
+      adminCredential,
     };
   } finally {
     client.release();
@@ -1274,6 +1303,15 @@ export async function saveWmsLayersPg(layers: ExternalWmsLayer[]): Promise<void>
   );
 }
 
+export async function saveAdminCredentialPg(cred: PgAdminCredential): Promise<void> {
+  await getPool().query(
+    `INSERT INTO governance.web_kv_store (key, payload, updated_at)
+     VALUES ('admin_credential', $1::jsonb, NOW())
+     ON CONFLICT (key) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
+    [JSON.stringify({ username: cred.username, saltHex: cred.saltHex, hashHex: cred.hashHex })],
+  );
+}
+
 const REGION_NAMES_FR: Record<string, { fr: string; ar: string }> = {
   'DZ-CENTRE': { fr: 'Centre', ar: 'الوسط' },
   'DZ-OUEST': { fr: 'Ouest', ar: 'الغرب' },
@@ -1469,6 +1507,132 @@ export async function deleteBoundaryPg(
       [level, entityId],
     );
     return (del.rowCount ?? 0) > 0 ? 'DELETED' : 'NOT_FOUND';
+  } finally {
+    client.release();
+  }
+}
+
+async function deleteTableIfExists(
+  client: pg.PoolClient,
+  qualifiedTable: string,
+  whereSql?: string,
+  params?: unknown[],
+): Promise<number> {
+  const exists = await client.query<{ tbl: string | null }>(
+    `SELECT to_regclass($1) AS tbl`,
+    [qualifiedTable],
+  );
+  if (!exists.rows[0]?.tbl) return 0;
+  const sql = whereSql
+    ? `DELETE FROM ${qualifiedTable} WHERE ${whereSql}`
+    : `DELETE FROM ${qualifiedTable}`;
+  const res = params ? await client.query(sql, params) : await client.query(sql);
+  return res.rowCount ?? 0;
+}
+
+export async function resetDatabaseScopesPg(
+  scopes: DatabaseResetScope[],
+): Promise<Record<string, number>> {
+  const scopeSet = new Set<DatabaseResetScope>(scopes);
+  const counts: Record<string, number> = {};
+  const client = await getPool().connect();
+
+  try {
+    await client.query('BEGIN');
+
+    if (scopeSet.has('scenarios')) {
+      let total = 0;
+      total += await deleteTableIfExists(client, 'simulation.cascading_effects');
+      total += await deleteTableIfExists(client, 'simulation.affected_services');
+      total += await deleteTableIfExists(client, 'simulation.simulation_results');
+      total += await deleteTableIfExists(client, 'simulation.simulation_runs');
+      total += await deleteTableIfExists(client, 'simulation.scenario_events');
+      total += await deleteTableIfExists(client, 'simulation.scenario_parameters');
+      total += await deleteTableIfExists(client, 'simulation.scenarios');
+      total += await deleteTableIfExists(client, 'resilience.restoration_scenarios');
+      counts.scenarios = total;
+    }
+
+    if (scopeSet.has('dependencies') || scopeSet.has('infrastructures')) {
+      let total = 0;
+      total += await deleteTableIfExists(client, 'network.dependency_parameters');
+      total += await deleteTableIfExists(client, 'network.service_dependencies');
+      total += await deleteTableIfExists(client, 'network.infrastructure_dependencies');
+      total += await deleteTableIfExists(client, 'network.alternative_services');
+      counts.dependencies = (counts.dependencies ?? 0) + total;
+    }
+
+    if (scopeSet.has('infrastructures')) {
+      let total = 0;
+      // Clear referencing assessment and simulation rows first to preserve FK integrity
+      await deleteTableIfExists(client, 'simulation.cascading_effects');
+      await deleteTableIfExists(client, 'simulation.affected_services');
+      await deleteTableIfExists(client, 'assessment.risk_assessments');
+      await deleteTableIfExists(client, 'assessment.exposure_assessments');
+      await deleteTableIfExists(client, 'assessment.vulnerability_indicators');
+      await deleteTableIfExists(client, 'assessment.criticality_indicators');
+      await deleteTableIfExists(client, 'spatial.infrastructure_geometries');
+      await deleteTableIfExists(client, 'inventory.infrastructure_capacity');
+      await deleteTableIfExists(client, 'inventory.infrastructure_status');
+      await deleteTableIfExists(client, 'inventory.infrastructure_components');
+      total += await deleteTableIfExists(client, 'inventory.infrastructure_services');
+      total += await deleteTableIfExists(client, 'inventory.infrastructures');
+      counts.infrastructures = total;
+    }
+
+    if (scopeSet.has('continuityMeasures')) {
+      let total = 0;
+      total += await deleteTableIfExists(client, 'resilience.recovery_resources');
+      total += await deleteTableIfExists(client, 'resilience.recovery_plans');
+      total += await deleteTableIfExists(client, 'resilience.continuity_measures');
+      total += await deleteTableIfExists(client, 'resilience.resilience_indicators');
+      total += await deleteTableIfExists(client, 'resilience.performance_profiles');
+      counts.continuityMeasures = total;
+    }
+
+    if (scopeSet.has('boundaries')) {
+      counts.boundaries = await deleteTableIfExists(client, 'territorial.administrative_boundaries');
+    }
+
+    if (scopeSet.has('communes') || scopeSet.has('wilayas')) {
+      if (!scopeSet.has('boundaries')) {
+        if (scopeSet.has('wilayas')) {
+          counts.boundaries = await deleteTableIfExists(client, 'territorial.administrative_boundaries');
+        } else {
+          counts.boundaries = await deleteTableIfExists(
+            client,
+            'territorial.administrative_boundaries',
+            `level = $1::territorial.admin_level`,
+            ['COMMUNE'],
+          );
+        }
+      }
+      await deleteTableIfExists(client, 'territorial.population_distribution');
+      counts.communes = await deleteTableIfExists(client, 'territorial.communes');
+    }
+
+    if (scopeSet.has('wilayas')) {
+      counts.wilayas = await deleteTableIfExists(client, 'territorial.wilayas');
+    }
+
+    if (scopeSet.has('wmsLayers')) {
+      counts.wmsLayers = await deleteTableIfExists(
+        client,
+        'governance.web_kv_store',
+        `key = $1`,
+        ['wms_layers'],
+      );
+    }
+
+    if (scopeSet.has('auditLogs')) {
+      counts.auditLogs = await deleteTableIfExists(client, 'governance.audit_logs');
+    }
+
+    await client.query('COMMIT');
+    return counts;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
   } finally {
     client.release();
   }

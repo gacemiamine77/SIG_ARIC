@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Download, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { CheckCircle2, Download, Pencil, Plus, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
 import {
   type ActorContext,
   type InfrastructureWritePayload,
@@ -64,6 +64,7 @@ export function InventoryView({
   onUpdate,
   onDelete,
   onImported,
+  onRefresh,
   onValidateInfra,
 }: {
   actor: ActorContext;
@@ -75,12 +76,15 @@ export function InventoryView({
   onUpdate: (id: string, payload: Partial<InfrastructureWritePayload>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onImported: () => Promise<void>;
+  onRefresh: () => Promise<void>;
   onValidateInfra: (id: string, status: 'PENDING_REVIEW' | 'VALIDATED' | 'REJECTED') => Promise<void>;
 }) {
   const { lang, sectorName, wilayaName } = useUi();
   const ar = lang === 'ar';
   const [query, setQuery] = useState('');
   const [sectorFilter, setSectorFilter] = useState('ALL');
+  const [wilayaFilter, setWilayaFilter] = useState('ALL');
+  const [refreshing, setRefreshing] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -111,6 +115,7 @@ export function InventoryView({
 
   const filtered = infrastructures.filter((i) => {
     if (sectorFilter !== 'ALL' && i.sectorCode !== sectorFilter) return false;
+    if (wilayaFilter !== 'ALL' && i.wilayaCode !== wilayaFilter) return false;
     if (!query.trim()) return true;
     const q = query.trim().toLowerCase();
     return (
@@ -119,6 +124,25 @@ export function InventoryView({
       i.communeName.toLowerCase().includes(q)
     );
   });
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    setFormMsg(null);
+    try {
+      await onRefresh();
+      setFormMsg({
+        type: 'ok',
+        text: ar ? 'تم تحديث قائمة المنشآت بنجاح.' : 'Liste du référentiel actualisée.',
+      });
+    } catch (err) {
+      setFormMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : ar ? 'تعذّر التحديث.' : 'Impossible d’actualiser la liste.',
+      });
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const avgQuality =
     filtered.length > 0
@@ -313,6 +337,16 @@ export function InventoryView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={refreshing}
+            onClick={handleRefresh}
+            className="flex items-center gap-1.5 text-xs px-3 py-2 border border-slate-200 bg-white rounded-md hover:bg-slate-50 text-slate-700 disabled:opacity-60 whitespace-nowrap"
+            title={ar ? 'تحديث قائمة المنشآت' : 'Actualiser la liste des infrastructures'}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            {ar ? 'تحديث' : 'Rafraîchir'}
+          </button>
           <button
             onClick={() => {
               setShowImport((v) => !v);
@@ -716,6 +750,31 @@ export function InventoryView({
             </option>
           ))}
         </select>
+        <select
+          value={wilayaFilter}
+          onChange={(e) => setWilayaFilter(e.target.value)}
+          className="text-xs bg-white border border-slate-200 rounded-md px-3 py-2 text-slate-700"
+        >
+          <option value="ALL">{ar ? 'جميع الولايات' : 'Toutes les wilayas'}</option>
+          {wilayas.map((w) => (
+            <option key={w.code} value={w.code}>
+              {w.code} — {wilayaName(w.code, w.nameFr)}
+            </option>
+          ))}
+        </select>
+        {(sectorFilter !== 'ALL' || wilayaFilter !== 'ALL' || query.trim() !== '') && (
+          <button
+            type="button"
+            onClick={() => {
+              setSectorFilter('ALL');
+              setWilayaFilter('ALL');
+              setQuery('');
+            }}
+            className="text-xs px-2.5 py-2 border border-slate-200 bg-white rounded-md text-slate-600 hover:bg-slate-50 whitespace-nowrap"
+          >
+            {ar ? 'إلغاء التصفية' : 'Réinitialiser filtres'}
+          </button>
+        )}
       </div>
 
       {/* Data table */}
@@ -736,6 +795,19 @@ export function InventoryView({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500">
+                    {infrastructures.length === 0
+                      ? ar
+                        ? 'لا توجد منشآت مسجّلة حالياً.'
+                        : 'Aucune infrastructure enregistrée pour le moment.'
+                      : ar
+                        ? `لا توجد نتائج مطابقة للتصفية الحالية (${infrastructures.length} منشأة متوفرة).`
+                        : `Aucun actif ne correspond aux filtres actuels (${infrastructures.length} actif(s) au total).`}
+                  </td>
+                </tr>
+              )}
               {filtered.map((inf) => (
                 <tr key={inf.id} className="hover:bg-slate-50/70">
                   <td className="px-4 py-2.5 font-mono-tab text-slate-600 whitespace-nowrap">{inf.code}</td>

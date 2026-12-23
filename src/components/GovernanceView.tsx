@@ -21,6 +21,7 @@ import type {
   SecurityClassification,
   Wilaya,
 } from '../shared/types';
+import { DatabaseResetPanel } from './DatabaseResetPanel';
 import { ReferenceConfigPanel } from './ReferenceConfigPanel';
 
 const ROLE_AR: Record<string, { name: string; desc: string }> = {
@@ -862,6 +863,16 @@ export function GovernanceView({
           </div>
         )}
       </div>
+
+      {isBaseAdmin && (
+        <DatabaseResetPanel
+          canExecute={canMutateRbac}
+          onResetCompleted={async () => {
+            await onReferenceChanged();
+            await onRefreshAudit();
+          }}
+        />
+      )}
         </>
       )}
     </div>

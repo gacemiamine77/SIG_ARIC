@@ -339,11 +339,14 @@ export function ReferenceConfigPanel({
         content: boundaryContent,
       });
       setBoundarySummary(res);
+      const createdPart = res.createdCount
+        ? ar ? ` (تم إنشاء ${res.createdCount})` : ` (${res.createdCount} créée(s))`
+        : '';
       setMsg({
         type: 'ok',
         text: ar
-          ? `تم ربط ${res.updatedCount} حدود ${res.level === 'WILAYA' ? 'ولاية' : 'بلدية'} في PostgreSQL (غير متطابقة: ${res.unmatchedCount}).`
-          : `${res.updatedCount} limite(s) de ${res.level === 'WILAYA' ? 'wilaya' : 'commune'} importée(s) dans PostgreSQL (${res.unmatchedCount} non associée(s)).`,
+          ? `تم ربط ${res.updatedCount} حدود ${res.level === 'WILAYA' ? 'ولاية' : 'بلدية'}${createdPart} في PostgreSQL (غير متطابقة: ${res.unmatchedCount}).`
+          : `${res.updatedCount} limite(s) de ${res.level === 'WILAYA' ? 'wilaya' : 'commune'} importée(s)${createdPart} dans PostgreSQL (${res.unmatchedCount} non associée(s)).`,
       });
       await onChanged();
     } catch (err) {
@@ -544,15 +547,15 @@ export function ReferenceConfigPanel({
         {showWilayaForm && canEdit && (
           <form onSubmit={handleSaveWilaya} className="p-5 bg-slate-50 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <label className="text-slate-700">
-              {ar ? 'الرمز (01–58)' : 'Code ONS (01–58)'}
+              {ar ? 'رمز الولاية' : 'Code wilaya'}
               <input
                 required
                 disabled={Boolean(editingWilayaCode)}
-                maxLength={2}
-                pattern="[0-9]{1,2}"
+                maxLength={10}
+                pattern="[A-Za-z0-9_-]{1,10}"
                 value={wCode}
                 onChange={(e) => setWCode(e.target.value)}
-                placeholder="ex. 25"
+                placeholder="ex. 25, 69, 105"
                 dir="ltr"
                 className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 bg-white font-mono-tab disabled:bg-slate-100 disabled:text-slate-500"
               />

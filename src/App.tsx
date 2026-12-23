@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Check,
@@ -153,7 +153,7 @@ export default function App() {
       try {
         const [ref, inf, deps, measures, hist, wms] = await Promise.all([
           fetchReference(ctx),
-          fetchInfrastructures(ctx, { sector: sectorFilter, wilaya: wilayaFilter }),
+          fetchInfrastructures(ctx, { sector: 'ALL', wilaya: 'ALL' }),
           fetchDependencies(ctx),
           fetchContinuityMeasures(ctx),
           fetchSimulationHistory(ctx),
@@ -172,7 +172,17 @@ export default function App() {
         setLoading(false);
       }
     },
-    [authUser, sectorFilter, wilayaFilter, loadAudit],
+    [authUser, loadAudit],
+  );
+
+  const mapInfrastructures = useMemo(
+    () =>
+      infrastructures.filter((inf) => {
+        if (sectorFilter !== 'ALL' && inf.sectorCode !== sectorFilter) return false;
+        if (wilayaFilter !== 'ALL' && inf.wilayaCode !== wilayaFilter) return false;
+        return true;
+      }),
+    [infrastructures, sectorFilter, wilayaFilter],
   );
 
   useEffect(() => {
@@ -231,6 +241,7 @@ export default function App() {
 
   const handleAddInfrastructure = async (payload: InfrastructureWritePayload): Promise<InfrastructureRecord> => {
     const created = await createInfrastructure(actor, payload);
+    setInfrastructures((prev) => (prev.some((i) => i.id === created.id) ? prev : [...prev, created]));
     await loadData(actor);
     return created;
   };
@@ -517,7 +528,7 @@ export default function App() {
               )}
               {activeTab === 'map' && (
                 <SigMapView
-                  infrastructures={infrastructures}
+                  infrastructures={mapInfrastructures}
                   services={reference.services}
                   dependencies={depsData.dependencies}
                   sectors={reference.sectors}
@@ -593,6 +604,7 @@ export default function App() {
                   onUpdate={handleUpdateInfrastructure}
                   onDelete={handleDeleteInfrastructure}
                   onImported={() => loadData(actor)}
+                  onRefresh={() => loadData(actor)}
                   onValidateInfra={handleValidateInfra}
                 />
               )}

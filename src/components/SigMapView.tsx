@@ -127,16 +127,82 @@ const CLASS_LABELS: Record<string, { fr: string; ar: string }> = {
   N3_CRITICAL: { fr: 'N3 Critique', ar: 'N3 حرج' },
 };
 
-type BasemapId = 'osm_muted' | 'osm_std' | 'opentopo' | 'hot';
+type BasemapId =
+  | 'osm_muted'
+  | 'osm_std'
+  | 'esri_satellite'
+  | 'esri_hybrid'
+  | 'esri_topo'
+  | 'esri_street'
+  | 'opentopo'
+  | 'hot'
+  | 'carto_light'
+  | 'carto_voyager'
+  | 'carto_dark';
 
 const BASEMAPS: Array<{ id: BasemapId; labelFr: string; labelAr: string }> = [
   { id: 'osm_muted', labelFr: 'OSM Clair (libre)', labelAr: 'خريطة OSM الهادئة (مفتوحة)' },
   { id: 'osm_std', labelFr: 'OpenStreetMap', labelAr: 'خريطة OpenStreetMap' },
+  { id: 'esri_satellite', labelFr: 'Esri Satellite (imagerie)', labelAr: 'أقمار صناعية Esri (صور)' },
+  { id: 'esri_hybrid', labelFr: 'Esri Satellite + Étiquettes', labelAr: 'أقمار صناعية Esri + تسميات' },
+  { id: 'esri_topo', labelFr: 'Esri Topographique', labelAr: 'خريطة Esri الطبوغرافية' },
+  { id: 'esri_street', labelFr: 'Esri Rues (Street Map)', labelAr: 'خريطة Esri للشوارع' },
+  { id: 'carto_light', labelFr: 'Carto Positron (clair)', labelAr: 'Carto Positron (فاتحة)' },
+  { id: 'carto_voyager', labelFr: 'Carto Voyager (coloré)', labelAr: 'Carto Voyager (ملوّنة)' },
+  { id: 'carto_dark', labelFr: 'Carto Dark Matter (sombre)', labelAr: 'Carto Dark Matter (داكنة)' },
   { id: 'opentopo', labelFr: 'OpenTopoMap (relief)', labelAr: 'خريطة التضاريس OpenTopoMap' },
   { id: 'hot', labelFr: 'OSM Humanitaire (HOT)', labelAr: 'خريطة OSM الإنسانية (HOT)' },
 ];
 
 function createFreeBasemapSource(id: BasemapId): OSM | XYZ {
+  if (id === 'esri_satellite' || id === 'esri_hybrid') {
+    return new XYZ({
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      maxZoom: 19,
+      crossOrigin: 'anonymous',
+      attributions: 'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics',
+    });
+  }
+  if (id === 'esri_topo') {
+    return new XYZ({
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+      maxZoom: 19,
+      crossOrigin: 'anonymous',
+      attributions: 'Tiles © Esri — World Topographic Map',
+    });
+  }
+  if (id === 'esri_street') {
+    return new XYZ({
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      maxZoom: 19,
+      crossOrigin: 'anonymous',
+      attributions: 'Tiles © Esri — World Street Map',
+    });
+  }
+  if (id === 'carto_light') {
+    return new XYZ({
+      url: 'https://{a-d}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+      maxZoom: 19,
+      crossOrigin: 'anonymous',
+      attributions: '© OpenStreetMap · © CARTO',
+    });
+  }
+  if (id === 'carto_voyager') {
+    return new XYZ({
+      url: 'https://{a-d}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+      maxZoom: 19,
+      crossOrigin: 'anonymous',
+      attributions: '© OpenStreetMap · © CARTO',
+    });
+  }
+  if (id === 'carto_dark') {
+    return new XYZ({
+      url: 'https://{a-d}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+      maxZoom: 19,
+      crossOrigin: 'anonymous',
+      attributions: '© OpenStreetMap · © CARTO',
+    });
+  }
   if (id === 'opentopo') {
     return new XYZ({
       url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png',
@@ -152,6 +218,15 @@ function createFreeBasemapSource(id: BasemapId): OSM | XYZ {
     });
   }
   return new OSM();
+}
+
+function createEsriReferenceLabelsSource(): XYZ {
+  return new XYZ({
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    maxZoom: 19,
+    crossOrigin: 'anonymous',
+    attributions: 'Labels © Esri',
+  });
 }
 
 export function SigMapView({
@@ -233,6 +308,7 @@ export function SigMapView({
   const zoneDrawInteractionRef = useRef<Draw | null>(null);
   const mutedBaseLayerRef = useRef<TileLayer<OSM> | null>(null);
   const colorBaseLayerRef = useRef<TileLayer<OSM | XYZ> | null>(null);
+  const labelBaseLayerRef = useRef<TileLayer<XYZ> | null>(null);
   const corridorLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const boundaryLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const hazardLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
@@ -466,8 +542,14 @@ export function SigMapView({
       opacity: 0.96,
       visible: false,
     });
+    const labelBaseLayer = new TileLayer({
+      source: createEsriReferenceLabelsSource(),
+      opacity: 0.95,
+      visible: false,
+    });
     mutedBaseLayerRef.current = mutedBaseLayer;
     colorBaseLayerRef.current = colorBaseLayer;
+    labelBaseLayerRef.current = labelBaseLayer;
 
     const boundaryLayer = new VectorLayer({ source: boundarySourceRef.current });
     const corridorLayer = new VectorLayer({ source: corridorSourceRef.current });
@@ -486,7 +568,7 @@ export function SigMapView({
 
     const map = new Map({
       target: containerRef.current,
-      layers: [mutedBaseLayer, colorBaseLayer, boundaryLayer, corridorLayer, footprintLayer, hazardLayer, depLayer, depDraftLayer, infraLayer, draftLayer],
+      layers: [mutedBaseLayer, colorBaseLayer, labelBaseLayer, boundaryLayer, corridorLayer, footprintLayer, hazardLayer, depLayer, depDraftLayer, infraLayer, draftLayer],
       view: new View({
         center: fromLonLat([3.13, 36.65]),
         zoom: 10,
@@ -858,14 +940,17 @@ export function SigMapView({
   useEffect(() => {
     const muted = mutedBaseLayerRef.current;
     const color = colorBaseLayerRef.current;
+    const labels = labelBaseLayerRef.current;
     if (!muted || !color) return;
     if (basemapId === 'osm_muted') {
       muted.setVisible(true);
       color.setVisible(false);
+      labels?.setVisible(false);
     } else {
       muted.setVisible(false);
       color.setSource(createFreeBasemapSource(basemapId));
       color.setVisible(true);
+      labels?.setVisible(basemapId === 'esri_hybrid');
     }
   }, [basemapId]);
 
@@ -914,8 +999,8 @@ export function SigMapView({
           attributions: l.attribution || (l.isGeoServer ? 'GeoServer WMS' : 'Service WMS OGC'),
         }),
       });
-      // Insert just above basemaps (index 2) so vector infrastructures stay clickable on top
-      map.getLayers().insertAt(2, wmsLayer);
+      // Insert just above basemaps and hybrid labels (index 3) so vector infrastructures stay clickable on top
+      map.getLayers().insertAt(3, wmsLayer);
       registry.set(l.id, wmsLayer);
     });
   }, [wmsLayers, wmsHiddenIds]);

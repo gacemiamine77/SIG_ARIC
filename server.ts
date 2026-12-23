@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import type {
   AuditLogEntry,
   ContinuityMeasureStatus,
+  DatabaseResetScope,
   DecisionRecommendation,
   DecisionReport,
   ExternalWmsLayer,
@@ -27,7 +28,7 @@ import type {
   Commune,
   Wilaya,
 } from './src/shared/types';
-import { extractMultiPolygonFromGeoJson, geometryToMultiPolygon } from './src/shared/geoUtils';
+import { extractMultiPolygonFromGeoJson, geometryToMultiPolygon, getMultiPolygonBounds } from './src/shared/geoUtils';
 import {
   CLASSIFICATION_RANK,
   COMMUNES,
@@ -55,6 +56,8 @@ import {
   isPgActive,
   isPgConfigured,
   loadAllFromPostgres,
+  resetDatabaseScopesPg,
+  saveAdminCredentialPg,
   saveWmsLayersPg,
   updateDependencyValidationPg,
   updateInfraValidationPg,
@@ -71,7 +74,22 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+const largeJsonParser = express.json({ limit: '60mb' });
+app.use('/api/v1/reference/boundaries/import', largeJsonParser);
+app.use('/api/v1/reference/communes/import', largeJsonParser);
+app.use('/api/v1/reference/communes/:code/boundary', largeJsonParser);
 app.use(express.json({ limit: '5mb' }));
+
+// Graceful JSON error for oversized request payloads
+app.use((err: { type?: string; status?: number }, _req: Request, res: Response, next: NextFunction) => {
+  if (err && (err.type === 'entity.too.large' || err.status === 413)) {
+    res.status(413).json({
+      error: 'Fichier trop volumineux (limite maximale : 60 Mo pour les imports de communes et limites GeoJSON).',
+    });
+    return;
+  }
+  next(err);
+});
 
 // Security headers baseline
 app.use((_req, res, next) => {
@@ -411,8 +429,10 @@ app.get('/api/v1/auth/status', (req, res) => {
   });
 });
 
-app.post('/api/v1/auth/setup', (req, res) => {
-  if (isAuthConfigured()) {
+let setupInFlight = false;
+
+app.post('/api/v1/auth/setup', async (req, res) => {
+  if (isAuthConfigured() || setupInFlight) {
     res.status(409).json({ error: 'Le compte administrateur est déjà configuré.' });
     return;
   }
@@ -434,11 +454,26 @@ app.post('/api/v1/auth/setup', (req, res) => {
     return;
   }
 
-  const { saltHex, hashHex } = hashPasswordScrypt(password);
-  claimedAdmin = { username, saltHex, hashHex };
-  const { token, session } = createSession(username);
-  recordAudit('ADMIN_SEC', null, 'AUTH_SETUP', 'M1', 'auth', 'N3_CRITICAL', 'SUCCESS', `Compte administrateur initialisé (${username}).`);
-  res.status(201).json({ token, user: serializeSessionUser(session) });
+  setupInFlight = true;
+  try {
+    const { saltHex, hashHex } = hashPasswordScrypt(password);
+    const newCred: AdminCredential = { username, saltHex, hashHex };
+    if (isPgActive()) {
+      try {
+        await saveAdminCredentialPg(newCred);
+      } catch (err) {
+        console.error('[SIG-ARIC PostgreSQL] Erreur sauvegarde identifiant admin:', err instanceof Error ? err.message : err);
+        res.status(500).json({ error: 'Impossible d’enregistrer le compte administrateur dans PostgreSQL.' });
+        return;
+      }
+    }
+    claimedAdmin = newCred;
+    const { token, session } = createSession(username);
+    recordAudit('ADMIN_SEC', null, 'AUTH_SETUP', 'M1', 'auth', 'N3_CRITICAL', 'SUCCESS', `Compte administrateur initialisé (${username}).`);
+    res.status(201).json({ token, user: serializeSessionUser(session) });
+  } finally {
+    setupInFlight = false;
+  }
 });
 
 app.post('/api/v1/auth/login', (req, res) => {
@@ -563,6 +598,7 @@ app.use('/api/v1', (req: AuthedRequest, res, next) => {
   }
   req.authSession = valid.session;
   req.authTokenHash = valid.tokenHash;
+  res.setHeader('Cache-Control', 'no-store');
   next();
 });
 
@@ -924,6 +960,17 @@ app.get('/api/v1/reference', (_req, res) => {
   });
 });
 
+const WILAYA_CODE_REGEX = /^[A-Za-z0-9_-]{1,10}$/;
+
+function normalizeWilayaCode(raw: unknown): string {
+  const clean = String(raw ?? '').trim().toUpperCase();
+  return /^\d$/.test(clean) ? clean.padStart(2, '0') : clean;
+}
+
+function isValidWilayaCode(code: string): boolean {
+  return WILAYA_CODE_REGEX.test(code) && !/^0+$/.test(code);
+}
+
 app.post('/api/v1/reference/wilayas', async (req: AuthedRequest, res) => {
   const actor = getActor(req);
   const roleDef = ROLES.find((r) => r.code === actor.role);
@@ -935,9 +982,9 @@ app.post('/api/v1/reference/wilayas', async (req: AuthedRequest, res) => {
   if (!ensurePgWritable(res)) return;
 
   const { code, nameFr, nameAr, regionCode, metricCrsEpsg, populationEst, areaKm2, centerLonLat } = req.body ?? {};
-  const wCode = String(code ?? '').trim().padStart(2, '0');
-  if (!/^(0[1-9]|[1-4][0-9]|5[0-8])$/.test(wCode)) {
-    res.status(400).json({ error: 'Code wilaya invalide (attendu 01 à 58).' });
+  const wCode = normalizeWilayaCode(code);
+  if (!isValidWilayaCode(wCode)) {
+    res.status(400).json({ error: 'Code wilaya invalide (1 à 10 caractères alphanumériques attendus).' });
     return;
   }
   const cleanNameFr = String(nameFr ?? '').trim().slice(0, 120);
@@ -1000,10 +1047,10 @@ app.post('/api/v1/reference/communes', async (req: AuthedRequest, res) => {
 
   const { code, wilayaCode, nameFr, nameAr, populationEst, centerLonLat } = req.body ?? {};
   const cCode = String(code ?? '').trim().slice(0, 15);
-  const wCode = String(wilayaCode ?? '').trim().padStart(2, '0');
+  const wCode = normalizeWilayaCode(wilayaCode);
   const cleanNameFr = String(nameFr ?? '').trim().slice(0, 140);
-  if (!cCode || !/^(0[1-9]|[1-4][0-9]|5[0-8])$/.test(wCode) || !cleanNameFr) {
-    res.status(400).json({ error: 'Code commune, code wilaya (01–58) et nom français requis.' });
+  if (!cCode || !isValidWilayaCode(wCode) || !cleanNameFr) {
+    res.status(400).json({ error: 'Code commune, code wilaya valide et nom français requis.' });
     return;
   }
   const wilaya = WILAYAS.find((w) => w.code === wCode);
@@ -1060,8 +1107,8 @@ app.post('/api/v1/reference/communes/import', async (req: AuthedRequest, res) =>
     res.status(400).json({ error: 'Contenu CSV ou JSON requis.' });
     return;
   }
-  if (content.length > 2_000_000) {
-    res.status(413).json({ error: 'Fichier trop volumineux (max 2 Mo).' });
+  if (content.length > 60_000_000) {
+    res.status(413).json({ error: 'Fichier trop volumineux (max 60 Mo).' });
     return;
   }
 
@@ -1107,7 +1154,7 @@ app.post('/api/v1/reference/communes/import', async (req: AuthedRequest, res) =>
     const rowNum = idx + 1;
     const cCode = String(raw.code ?? raw.communeCode ?? '').trim().slice(0, 15);
     const wRaw = String(raw.wilayaCode ?? raw.wilaya_code ?? (cCode.length >= 4 ? cCode.slice(0, 2) : '')).trim();
-    const wCode = wRaw.padStart(2, '0');
+    const wCode = normalizeWilayaCode(wRaw);
     const nameFr = String(raw.nameFr ?? raw.name_fr ?? raw.name ?? '').trim().slice(0, 140);
     const nameAr = String(raw.nameAr ?? raw.name_ar ?? '').trim().slice(0, 140);
     const pop = Number(raw.populationEst ?? raw.population_est ?? raw.population ?? 0);
@@ -1118,7 +1165,7 @@ app.post('/api/v1/reference/communes/import', async (req: AuthedRequest, res) =>
       errors.push({ row: rowNum, reason: 'Code ou nom français manquant.' });
       return;
     }
-    if (!/^(0[1-9]|[1-4][0-9]|5[0-8])$/.test(wCode)) {
+    if (!isValidWilayaCode(wCode)) {
       errors.push({ row: rowNum, reason: `Code wilaya invalide (${wRaw}).` });
       return;
     }
@@ -1275,10 +1322,11 @@ app.post('/api/v1/reference/boundaries/import', async (req: AuthedRequest, res) 
   }
 
   const updatedCodes: string[] = [];
+  const createdCodes: string[] = [];
   const unmatched: string[] = [];
   let rejectedCount = 0;
 
-  for (const feat of features.slice(0, 2000)) {
+  for (const feat of features.slice(0, 10000)) {
     const mp: MultiPolygonCoords | null = geometryToMultiPolygon(feat.geometry);
     if (!mp) {
       rejectedCount++;
@@ -1286,18 +1334,86 @@ app.post('/api/v1/reference/boundaries/import', async (req: AuthedRequest, res) 
     }
     const props = feat.properties ?? {};
     const rawCode = String(
-      props.code ?? props.communeCode ?? props.wilayaCode ?? props.code_ons ?? props.CODE ?? props.insee ?? props.id ?? '',
+      props.code ??
+        props.communeCode ??
+        props.wilayaCode ??
+        props.code_ons ??
+        props.code_wilaya ??
+        props.CODE ??
+        props.city_code ??
+        props.insee ??
+        props.id ??
+        '',
     ).trim();
     const rawName = String(
-      props.nameFr ?? props.name_fr ?? props.name ?? props.nom ?? props.ADM3_FR ?? props.ADM2_FR ?? props.shapeName ?? props.NAME ?? '',
+      props.nameFr ??
+        props.name_fr ??
+        props.nom_fr ??
+        props.wilaya_name_ascii ??
+        props.commune_name_ascii ??
+        props.name ??
+        props.nom ??
+        props.name_latin ??
+        props.ADM3_FR ??
+        props.ADM2_FR ??
+        props.ADM1_FR ??
+        props.shapeName ??
+        props.NAME ??
+        '',
     ).trim();
+    const rawNameAr = String(
+      props.nameAr ??
+        props.name_ar ??
+        props.nom_ar ??
+        props.ar_name ??
+        props.wilaya_name ??
+        props.commune_name ??
+        '',
+    ).trim();
+    const rawPop = Number(props.populationEst ?? props.population_est ?? props.population ?? props.pop ?? 0);
     const normName = normalizeBoundaryKey(rawName);
+    const bounds = getMultiPolygonBounds(mp);
+    const centroidLonLat: [number, number] = bounds
+      ? [Number(((bounds[0] + bounds[2]) / 2).toFixed(5)), Number(((bounds[1] + bounds[3]) / 2).toFixed(5))]
+      : [3.08, 36.74];
 
     if (level === 'WILAYA') {
-      const padded = rawCode ? rawCode.padStart(2, '0') : '';
-      const target =
-        WILAYAS.find((w) => w.code === rawCode || (padded && w.code === padded)) ??
+      const normalizedCode = normalizeWilayaCode(rawCode);
+      let target =
+        WILAYAS.find((w) => w.code === rawCode || (normalizedCode && w.code === normalizedCode)) ??
         (normName ? WILAYAS.find((w) => normalizeBoundaryKey(w.nameFr) === normName) : undefined);
+
+      // Auto-create missing wilayas directly from the GeoJSON without capping their count
+      if (!target && isValidWilayaCode(normalizedCode)) {
+        const padded = normalizedCode;
+        const lon = centroidLonLat[0];
+        const epsg = lon < 0 ? 32630 : lon > 6 ? 32632 : 32631;
+        const regionCode =
+          centroidLonLat[1] < 32
+            ? 'DZ-SUD'
+            : lon < 0.8
+              ? 'DZ-OUEST'
+              : lon > 4.5
+                ? 'DZ-EST'
+                : 'DZ-CENTRE';
+        const newWilaya: Wilaya = {
+          code: padded,
+          nameFr: rawName || `Wilaya ${padded}`,
+          ...(rawNameAr ? { nameAr: rawNameAr.slice(0, 120) } : {}),
+          regionCode,
+          metricCrsEpsg: epsg,
+          populationEst: Number.isFinite(rawPop) && rawPop > 0 ? Math.round(rawPop) : 0,
+          areaKm2: 1500,
+          centerLonLat: centroidLonLat,
+        };
+        if (isPgActive()) {
+          await upsertWilayaPg(newWilaya);
+        }
+        WILAYAS.push(newWilaya);
+        target = newWilaya;
+        createdCodes.push(padded);
+      }
+
       if (!target) {
         unmatched.push(rawCode || rawName || 'Wilaya inconnue');
         continue;
@@ -1306,11 +1422,55 @@ app.post('/api/v1/reference/boundaries/import', async (req: AuthedRequest, res) 
         await upsertBoundaryPg('WILAYA', target.code, mp);
       }
       target.boundary = mp;
+      if (!target.centerLonLat || (target.centerLonLat[0] === 3.08 && target.centerLonLat[1] === 36.74 && target.code !== '16')) {
+        target.centerLonLat = centroidLonLat;
+      }
       updatedCodes.push(target.code);
     } else {
-      const target =
+      let target =
         COMMUNES.find((c) => c.code === rawCode) ??
         (normName ? COMMUNES.find((c) => normalizeBoundaryKey(c.nameFr) === normName) : undefined);
+
+      // Auto-create missing communes when a valid code and wilaya code are present
+      if (!target && rawCode && rawName) {
+        const wRaw = String(
+          props.wilayaCode ?? props.wilaya_code ?? props.code_wilaya ?? (rawCode.length >= 4 ? rawCode.slice(0, 2) : ''),
+        ).trim();
+        const wCode = normalizeWilayaCode(wRaw);
+        if (isValidWilayaCode(wCode)) {
+          if (!WILAYAS.some((w) => w.code === wCode)) {
+            const lon = centroidLonLat[0];
+            const newW: Wilaya = {
+              code: wCode,
+              nameFr: String(props.wilaya_name_ascii ?? props.wilaya_name ?? `Wilaya ${wCode}`).trim().slice(0, 120),
+              regionCode: lon < 0.8 ? 'DZ-OUEST' : lon > 4.5 ? 'DZ-EST' : 'DZ-CENTRE',
+              metricCrsEpsg: lon < 0 ? 32630 : lon > 6 ? 32632 : 32631,
+              populationEst: 0,
+              areaKm2: 1500,
+              centerLonLat: centroidLonLat,
+            };
+            if (isPgActive()) {
+              await upsertWilayaPg(newW);
+            }
+            WILAYAS.push(newW);
+          }
+          const newCommune: Commune = {
+            code: rawCode.slice(0, 15),
+            wilayaCode: wCode,
+            nameFr: rawName.slice(0, 140),
+            ...(rawNameAr ? { nameAr: rawNameAr.slice(0, 140) } : {}),
+            populationEst: Number.isFinite(rawPop) && rawPop > 0 ? Math.round(rawPop) : 0,
+            centerLonLat: centroidLonLat,
+          };
+          if (isPgActive()) {
+            await upsertCommunePg(newCommune);
+          }
+          COMMUNES.push(newCommune);
+          target = newCommune;
+          createdCodes.push(newCommune.code);
+        }
+      }
+
       if (!target) {
         unmatched.push(rawCode || rawName || 'Commune inconnue');
         continue;
@@ -1323,6 +1483,9 @@ app.post('/api/v1/reference/boundaries/import', async (req: AuthedRequest, res) 
     }
   }
 
+  WILAYAS.sort((a, b) => a.code.localeCompare(b.code));
+  COMMUNES.sort((a, b) => a.code.localeCompare(b.code));
+
   recordAudit(
     actor.role,
     actor.wilayaScope,
@@ -1331,16 +1494,245 @@ app.post('/api/v1/reference/boundaries/import', async (req: AuthedRequest, res) 
     'territorial.administrative_boundaries',
     'N1_RESTRICTED',
     'SUCCESS',
-    `Import limites ${level} : ${updatedCodes.length} associée(s), ${unmatched.length} non reconnue(s), ${rejectedCount} rejetée(s).`,
+    `Import limites ${level} : ${updatedCodes.length} associée(s) (${createdCodes.length} créée(s)), ${unmatched.length} non reconnue(s), ${rejectedCount} rejetée(s).`,
   );
 
   res.json({
     level,
     updatedCount: updatedCodes.length,
+    createdCount: createdCodes.length,
     updatedCodes,
     unmatchedCount: unmatched.length,
     unmatched: unmatched.slice(0, 25),
     rejectedCount,
+  });
+});
+
+const ALLOWED_RESET_SCOPES: ReadonlySet<DatabaseResetScope> = new Set([
+  'scenarios',
+  'dependencies',
+  'infrastructures',
+  'continuityMeasures',
+  'boundaries',
+  'communes',
+  'wilayas',
+  'wmsLayers',
+  'auditLogs',
+]);
+
+function countCurrentBoundaries(): number {
+  let count = 0;
+  for (const w of WILAYAS) if (w.boundary) count += 1;
+  for (const c of COMMUNES) if (c.boundary) count += 1;
+  return count;
+}
+
+function isResetAdminAuthorized(req: AuthedRequest): boolean {
+  const actor = getActor(req);
+  const roleDef = ROLES.find((r) => r.code === actor.role);
+  return (
+    req.authSession?.baseRole === 'ADMIN_SEC' &&
+    actor.role === 'ADMIN_SEC' &&
+    Boolean(roleDef?.permissions.includes('governance:manage'))
+  );
+}
+
+app.get('/api/v1/admin/reset-summary', (req: AuthedRequest, res) => {
+  if (!isResetAdminAuthorized(req)) {
+    res.status(403).json({ error: 'Accès réservé à l’administrateur sécurité (ADMIN_SEC).' });
+    return;
+  }
+  res.json({
+    postgresConnected: isPgActive(),
+    counts: {
+      scenarios: simulationHistory.length,
+      dependencies: dependencies.length + alternatives.length,
+      infrastructures: infrastructures.length,
+      continuityMeasures: continuityMeasures.length,
+      boundaries: countCurrentBoundaries(),
+      communes: COMMUNES.length,
+      wilayas: WILAYAS.length,
+      wmsLayers: externalWmsLayers.length,
+      auditLogs: auditLogs.length,
+    },
+  });
+});
+
+app.post('/api/v1/admin/reset-database', async (req: AuthedRequest, res) => {
+  const actor = getActor(req);
+  if (!isResetAdminAuthorized(req)) {
+    recordAudit(
+      actor.role,
+      actor.wilayaScope,
+      'DATABASE_RESET',
+      'M1',
+      'database',
+      'N3_CRITICAL',
+      'DENIED',
+      `Tentative non autorisée de réinitialisation de base par ${actor.role}.`,
+    );
+    res.status(403).json({ error: 'Seul l’administrateur sécurité (ADMIN_SEC) peut réinitialiser la base.' });
+    return;
+  }
+  if (!ensurePgWritable(res)) return;
+
+  const { scopes: rawScopes, approved, confirmationText, password } = req.body ?? {};
+  if (!Array.isArray(rawScopes) || rawScopes.length === 0) {
+    res.status(400).json({ error: 'Sélectionnez au moins une catégorie de données à réinitialiser.' });
+    return;
+  }
+
+  const requested = new Set<DatabaseResetScope>();
+  for (const item of rawScopes) {
+    if (typeof item === 'string' && ALLOWED_RESET_SCOPES.has(item as DatabaseResetScope)) {
+      requested.add(item as DatabaseResetScope);
+    }
+  }
+  if (requested.size === 0) {
+    res.status(400).json({ error: 'Aucune catégorie de réinitialisation valide sélectionnée.' });
+    return;
+  }
+
+  if (approved !== true) {
+    res.status(400).json({ error: 'Approbation explicite requise avant la réinitialisation.' });
+    return;
+  }
+
+  const normalizedConfirm = String(confirmationText ?? '').trim().toUpperCase();
+  const validConfirmTokens = new Set(['REINITIALISER', 'RÉINITIALISER', 'إعادة التعيين']);
+  if (!validConfirmTokens.has(normalizedConfirm)) {
+    res.status(400).json({ error: 'Mot de confirmation invalide (attendu : REINITIALISER).' });
+    return;
+  }
+
+  // Re-verify administrator password before executing destructive action
+  const candidatePassword = typeof password === 'string' ? password : '';
+  const session = req.authSession;
+  let passwordOk = false;
+  if (session?.userId) {
+    const userRecord = managedUsers.find((u) => u.id === session.userId && u.active);
+    if (userRecord) {
+      passwordOk = verifyScryptHash(candidatePassword, userRecord.saltHex, userRecord.hashHex);
+    }
+  } else {
+    passwordOk = verifyPasswordConstantTime(candidatePassword);
+  }
+  if (!passwordOk) {
+    recordAudit(
+      actor.role,
+      actor.wilayaScope,
+      'DATABASE_RESET',
+      'M1',
+      'database',
+      'N3_CRITICAL',
+      'DENIED',
+      `Approbation refusée pour réinitialisation (${Array.from(requested).join(', ')}) : mot de passe administrateur invalide.`,
+    );
+    res.status(403).json({ error: 'Mot de passe administrateur incorrect.' });
+    return;
+  }
+
+  // Enforce relational dependencies before touching PostgreSQL or memory
+  if (requested.has('infrastructures')) {
+    requested.add('dependencies');
+  }
+  if (requested.has('wilayas')) {
+    requested.add('communes');
+  }
+  if ((requested.has('communes') || requested.has('wilayas')) && !requested.has('infrastructures') && infrastructures.length > 0) {
+    res.status(409).json({
+      error: 'Des infrastructures existent encore : cochez également « Infrastructures » pour supprimer les communes ou wilayas.',
+    });
+    return;
+  }
+
+  const effectiveScopes = Array.from(requested);
+  let deletedCounts: Record<string, number> = {};
+  let postgresApplied = false;
+
+  if (isPgActive()) {
+    try {
+      deletedCounts = await resetDatabaseScopesPg(effectiveScopes);
+      postgresApplied = true;
+    } catch (err) {
+      console.error('[SIG-ARIC PostgreSQL] Erreur réinitialisation sélective:', err instanceof Error ? err.message : err);
+      recordAudit(
+        actor.role,
+        actor.wilayaScope,
+        'DATABASE_RESET',
+        'M1',
+        'database',
+        'N3_CRITICAL',
+        'ERROR',
+        `Échec transactionnel de la réinitialisation (${effectiveScopes.join(', ')}).`,
+      );
+      res.status(500).json({ error: 'Échec de la réinitialisation dans PostgreSQL. Aucune modification appliquée.' });
+      return;
+    }
+  }
+
+  // Synchronize in-memory state after DB transaction succeeds
+  if (requested.has('scenarios')) {
+    if (!postgresApplied) deletedCounts.scenarios = simulationHistory.length;
+    simulationHistory.splice(0, simulationHistory.length);
+  }
+  if (requested.has('dependencies') || requested.has('infrastructures')) {
+    if (!postgresApplied) deletedCounts.dependencies = dependencies.length + alternatives.length;
+    dependencies.splice(0, dependencies.length);
+    alternatives.splice(0, alternatives.length);
+  }
+  if (requested.has('infrastructures')) {
+    if (!postgresApplied) deletedCounts.infrastructures = infrastructures.length + services.length;
+    infrastructures.splice(0, infrastructures.length);
+    services.splice(0, services.length);
+  }
+  if (requested.has('continuityMeasures')) {
+    if (!postgresApplied) deletedCounts.continuityMeasures = continuityMeasures.length;
+    continuityMeasures.splice(0, continuityMeasures.length);
+  }
+  if (requested.has('boundaries')) {
+    if (!postgresApplied) deletedCounts.boundaries = countCurrentBoundaries();
+    for (const w of WILAYAS) delete w.boundary;
+    for (const c of COMMUNES) delete c.boundary;
+  }
+  if (requested.has('communes') || requested.has('wilayas')) {
+    if (!postgresApplied) deletedCounts.communes = COMMUNES.length;
+    COMMUNES.splice(0, COMMUNES.length);
+    for (const w of WILAYAS) {
+      if (requested.has('wilayas')) delete w.boundary;
+    }
+  }
+  if (requested.has('wilayas')) {
+    if (!postgresApplied) deletedCounts.wilayas = WILAYAS.length;
+    WILAYAS.splice(0, WILAYAS.length);
+  }
+  if (requested.has('wmsLayers')) {
+    if (!postgresApplied) deletedCounts.wmsLayers = externalWmsLayers.length;
+    externalWmsLayers.splice(0, externalWmsLayers.length);
+  }
+  if (requested.has('auditLogs')) {
+    if (!postgresApplied) deletedCounts.auditLogs = auditLogs.length;
+    auditLogs.splice(0, auditLogs.length);
+  }
+
+  const auditMessage = `Réinitialisation approuvée par ${session?.username ?? 'admin'} : ${effectiveScopes.join(', ')}${postgresApplied ? ' (PostgreSQL + mémoire)' : ' (mémoire)'}.`;
+  recordAudit(
+    actor.role,
+    actor.wilayaScope,
+    'DATABASE_RESET',
+    'M1',
+    'database',
+    'N3_CRITICAL',
+    'SUCCESS',
+    auditMessage,
+  );
+
+  res.json({
+    ok: true,
+    resetScopes: effectiveScopes,
+    deletedCounts,
+    postgresApplied,
+    auditMessage,
   });
 });
 
@@ -1458,10 +1850,10 @@ app.post('/api/v1/infrastructures', async (req: AuthedRequest, res) => {
     commissioningYear,
     code: rawCustomCode,
   } = req.body ?? {};
-  const wilayaCode = typeof rawWilayaCode === 'string' ? rawWilayaCode.trim().padStart(2, '0') : '';
+  const wilayaCode = typeof rawWilayaCode === 'string' ? normalizeWilayaCode(rawWilayaCode) : '';
   const validWilaya =
     WILAYAS.some((w) => w.code === wilayaCode) ||
-    (isPgActive() && /^(0[1-9]|[1-4][0-9]|5[0-8])$/.test(wilayaCode));
+    (isPgActive() && isValidWilayaCode(wilayaCode));
   if (!name || typeof name !== 'string' || !name.trim() || !SECTORS.some((s) => s.code === sectorCode) || !validWilaya) {
     res.status(400).json({ error: 'Champs obligatoires invalides (name, sectorCode, wilayaCode).' });
     return;
@@ -1502,7 +1894,12 @@ app.post('/api/v1/infrastructures', async (req: AuthedRequest, res) => {
   const sanitizedCode = typeof rawCustomCode === 'string'
     ? rawCustomCode.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40)
     : '';
-  const generatedCode = `${isPgActive() ? 'INF' : 'DEMO'}-${wilayaCode}-${sectorCode}-${String(infrastructures.length + 1).padStart(3, '0')}`;
+  let codeSeq = infrastructures.length + 1;
+  let generatedCode = `${isPgActive() ? 'INF' : 'DEMO'}-${wilayaCode}-${sectorCode}-${String(codeSeq).padStart(3, '0')}`;
+  while (infrastructures.some((i) => i.code.toLowerCase() === generatedCode.toLowerCase())) {
+    codeSeq += 1;
+    generatedCode = `${isPgActive() ? 'INF' : 'DEMO'}-${wilayaCode}-${sectorCode}-${String(codeSeq).padStart(3, '0')}`;
+  }
   const code = sanitizedCode && !infrastructures.some((i) => i.code.toLowerCase() === sanitizedCode.toLowerCase())
     ? sanitizedCode
     : generatedCode;
@@ -1621,10 +2018,10 @@ app.put('/api/v1/infrastructures/:id', async (req: AuthedRequest, res) => {
     infra.sectorCode = sectorCode;
   }
   if (wilayaCode !== undefined) {
-    const wClean = String(wilayaCode).trim().padStart(2, '0');
+    const wClean = normalizeWilayaCode(wilayaCode);
     const validW =
       WILAYAS.some((w) => w.code === wClean) ||
-      (isPgActive() && /^(0[1-9]|[1-4][0-9]|5[0-8])$/.test(wClean));
+      (isPgActive() && isValidWilayaCode(wClean));
     if (!validW) {
       res.status(400).json({ error: 'Code wilaya invalide.' });
       return;
@@ -2498,9 +2895,9 @@ function normalizeCandidateRow(
     return { error: { row: rowNum, reason: `Secteur invalide « ${sectorRaw || 'vide'} » (codes attendus : ${SECTORS.map((s) => s.code).join(', ')}).` } };
   }
 
-  const wilayaRaw = String(raw.wilayaCode ?? raw.wilaya ?? '').trim().padStart(2, '0');
+  const wilayaRaw = normalizeWilayaCode(raw.wilayaCode ?? raw.wilaya ?? '');
   const existingWilaya = WILAYAS.find((w) => w.code === wilayaRaw);
-  const validPgWilaya = isPgActive() && /^(0[1-9]|[1-4][0-9]|5[0-8])$/.test(wilayaRaw);
+  const validPgWilaya = isPgActive() && isValidWilayaCode(wilayaRaw);
   if (!existingWilaya && !validPgWilaya) {
     return {
       error: {
@@ -3304,6 +3701,9 @@ async function startServer() {
       auditLogs.splice(0, auditLogs.length, ...loaded.auditLogs);
       managedUsers.splice(0, managedUsers.length, ...loaded.managedUsers);
       externalWmsLayers.splice(0, externalWmsLayers.length, ...loaded.wmsLayers);
+      if (loaded.adminCredential) {
+        claimedAdmin = loaded.adminCredential;
+      }
       console.log(
         `[SIG-ARIC] PostgreSQL connecté (${infrastructures.length} infrastructures, ${services.length} services, ${dependencies.length} dépendances).`,
       );
