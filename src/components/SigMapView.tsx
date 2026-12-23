@@ -14,11 +14,12 @@ import Polygon from 'ol/geom/Polygon';
 import MultiPolygon from 'ol/geom/MultiPolygon';
 import Draw from 'ol/interaction/Draw';
 import { fromLonLat, toLonLat } from 'ol/proj';
-import { Circle as CircleStyle, Fill, RegularShape, Stroke, Style, Text } from 'ol/style';
+import { Circle as CircleStyle, Fill, Icon, RegularShape, Stroke, Style, Text } from 'ol/style';
 import { ArrowLeftRight, GitBranch, Globe, Layers, LocateFixed, MapPinPlus, Pencil, Play, Trash2, Upload, Waves, X } from 'lucide-react';
 import type { InfrastructureWritePayload } from '../api';
 import { useUi } from '../i18n/UiContext';
 import { extractMultiPolygonFromGeoJson, getMultiPolygonBounds } from '../shared/geoUtils';
+import { getSectorCircleMarkerDataUri } from '../shared/sectorIcons';
 import type {
   Commune,
   ExternalWmsLayer,
@@ -1084,23 +1085,25 @@ export function SigMapView({
         footSrc.addFeature(poly);
       }
 
+      const radiusPx = isSelected ? 15 : mapMode === 'SIMULATED' && q < 0.7 ? 13 : 11.5;
+      const strokeColor = isSelected ? '#0F172A' : '#FFFFFF';
+      const strokeWidth = isSelected ? 3 : 2;
+      const iconUri = getSectorCircleMarkerDataUri(inf.sectorCode, fillColor, strokeColor, strokeWidth);
+
       const pt = new Feature({
         geometry: new Point(fromLonLat(inf.lonLat)),
       });
       pt.set('infraId', inf.id);
       pt.setStyle(
         new Style({
-          image: new CircleStyle({
-            radius: isSelected ? 11 : mapMode === 'SIMULATED' && q < 0.7 ? 9.5 : 7.5,
-            fill: new Fill({ color: fillColor }),
-            stroke: new Stroke({
-              color: isSelected ? '#0F172A' : '#FFFFFF',
-              width: isSelected ? 3 : 2,
-            }),
+          image: new Icon({
+            src: iconUri,
+            scale: (radiusPx * 2) / 64,
+            anchor: [0.5, 0.5],
           }),
           text: new Text({
             text: inf.sectorCode,
-            offsetY: -17,
+            offsetY: -(radiusPx + 9),
             font: '600 9.5px "IBM Plex Mono", monospace',
             fill: new Fill({ color: '#0F172A' }),
             stroke: new Stroke({ color: 'rgba(255,255,255,0.92)', width: 3 }),
@@ -1855,6 +1858,27 @@ export function SigMapView({
                   }}
                 />
                 <span>{ar ? 'حدود الكارثة' : 'Zone catastrophe'}</span>
+              </div>
+            )}
+            {sectors.length > 0 && (
+              <div className="pt-1.5 mt-1.5 border-t border-slate-200">
+                <div className="text-[10px] font-medium text-slate-500 mb-1">
+                  {ar ? 'رموز القطاعات' : 'Icônes sectorielles'}
+                </div>
+                <div className="grid grid-cols-3 gap-x-2 gap-y-1">
+                  {sectors.map((s) => (
+                    <div key={s.code} className="flex items-center gap-1" title={s.nameFr}>
+                      <img
+                        src={getSectorCircleMarkerDataUri(s.code, s.colorHex, '#FFFFFF', 1.8)}
+                        alt={s.code}
+                        width={16}
+                        height={16}
+                        className="w-4 h-4 shrink-0"
+                      />
+                      <span className="font-mono-tab text-[10px] text-slate-700">{s.code}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
