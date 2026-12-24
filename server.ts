@@ -322,22 +322,140 @@ function getActor(req: AuthedRequest): { role: RoleCode; wilayaScope: string | n
 }
 
 let pgErrorCode: string | null = null;
+let pgConnectPromise: Promise<boolean> | null = null;
+let lastPgRetryFailedAt = 0;
+
+function extractRawPgCode(err: unknown): string {
+  return typeof err === 'object' && err !== null && 'code' in err
+    ? String((err as { code?: unknown }).code ?? '').trim()
+    : '';
+}
 
 function classifyPgError(err: unknown): string {
-  const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code ?? '') : '';
-  if (code === 'ECONNREFUSED' || code === 'ENOTFOUND' || code === 'EHOSTUNREACH') return 'UNREACHABLE';
-  if (code === 'ETIMEDOUT' || code === 'ECONNABORTED') return 'TIMEOUT';
+  const code = extractRawPgCode(err);
+  const msg = typeof err === 'object' && err !== null && 'message' in err
+    ? String((err as { message?: unknown }).message ?? '').toLowerCase()
+    : '';
+  if (
+    code === 'SELF_SIGNED_CERT_IN_CHAIN' ||
+    code === 'DEPTH_ZERO_SELF_SIGNED_CERT' ||
+    code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' ||
+    code === 'CERT_HAS_EXPIRED' ||
+    code === 'ERR_TLS_CERT_ALTNAME_INVALID' ||
+    msg.includes('certificate') ||
+    msg.includes('does not support ssl') ||
+    msg.includes('ssl/tls required')
+  ) {
+    return 'SSL_ERROR';
+  }
+  if (code === 'ECONNREFUSED' || code === 'ENOTFOUND' || code === 'EHOSTUNREACH' || code === 'EAI_AGAIN') {
+    return 'UNREACHABLE';
+  }
+  if (code === 'ETIMEDOUT' || code === 'ECONNABORTED' || msg.includes('timeout') || msg.includes('terminated')) {
+    return 'TIMEOUT';
+  }
   if (code === '28P01' || code === '28000') return 'AUTH_FAILED';
   if (code === '3D000') return 'DATABASE_NOT_FOUND';
+  if (code === '42883' && (msg.includes('st_') || msg.includes('postgis'))) return 'POSTGIS_MISSING';
+  if (code === '42704' && (msg.includes('geometry') || msg.includes('postgis'))) return 'POSTGIS_MISSING';
   if (code === '3F000' || code === '42P01') return 'SCHEMA_MISSING';
   if (code.startsWith('08')) return 'CONNECTION_ERROR';
   return 'CONNECTION_ERROR';
 }
 
+function getPgUnavailableMessage(): string {
+  switch (pgErrorCode) {
+    case 'SCHEMA_MISSING':
+      return 'Base PostgreSQL connectée, mais le schéma SIG-ARIC est absent. Exécutez les migrations SQL (database/migrations/001 à 006) sur votre base Neon/PostgreSQL.';
+    case 'POSTGIS_MISSING':
+      return 'Base PostgreSQL connectée, mais l’extension PostGIS est absente. Exécutez database/migrations/001_extensions_and_schemas.sql sur votre base Neon/PostgreSQL.';
+    case 'AUTH_FAILED':
+      return 'Authentification PostgreSQL refusée. Vérifiez l’utilisateur et le mot de passe de DATABASE_URL (ou PGUSER/PGPASSWORD) sur Render.';
+    case 'DATABASE_NOT_FOUND':
+      return 'Base de données PostgreSQL introuvable. Vérifiez le nom de la base dans DATABASE_URL (ou PGDATABASE) sur Render.';
+    case 'SSL_ERROR':
+      return 'Erreur TLS/SSL lors de la connexion à PostgreSQL. Vérifiez PGSSLMODE=require et le paramètre sslmode=require de DATABASE_URL.';
+    case 'TIMEOUT':
+      return 'Délai de connexion à PostgreSQL dépassé (réveil de la base Neon ou latence réseau). Patientez quelques secondes et réessayez.';
+    case 'UNREACHABLE':
+      return 'Serveur PostgreSQL injoignable. Vérifiez l’hôte dans DATABASE_URL (URL directe Neon sans « -pooler ») sur Render.';
+    default:
+      return 'Base PostgreSQL configurée mais inaccessible. Vérifiez DATABASE_URL (ou les variables PG*) dans l’environnement Render / .env.';
+  }
+}
+
+function clearInMemoryForDisconnectedPg(): void {
+  infrastructures.splice(0, infrastructures.length);
+  services.splice(0, services.length);
+  dependencies.splice(0, dependencies.length);
+  alternatives.splice(0, alternatives.length);
+  auditLogs.splice(0, auditLogs.length);
+  managedUsers.splice(0, managedUsers.length);
+  externalWmsLayers.splice(0, externalWmsLayers.length);
+}
+
+async function connectPostgresState(retries = 1): Promise<boolean> {
+  if (!isPgConfigured()) return false;
+  if (isPgActive()) return true;
+  if (pgConnectPromise) return pgConnectPromise;
+
+  pgConnectPromise = (async () => {
+    let lastErr: unknown = null;
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        const loaded = await loadAllFromPostgres(ROLES);
+        if (loaded.sectors.length > 0) SECTORS.splice(0, SECTORS.length, ...loaded.sectors);
+        if (loaded.wilayas.length > 0) WILAYAS.splice(0, WILAYAS.length, ...loaded.wilayas);
+        if (loaded.communes.length > 0) COMMUNES.splice(0, COMMUNES.length, ...loaded.communes);
+        ROLES.splice(0, ROLES.length, ...loaded.roles);
+        infrastructures.splice(0, infrastructures.length, ...loaded.infrastructures);
+        services.splice(0, services.length, ...loaded.services);
+        dependencies.splice(0, dependencies.length, ...loaded.dependencies);
+        alternatives.splice(0, alternatives.length, ...loaded.alternatives);
+        auditLogs.splice(0, auditLogs.length, ...loaded.auditLogs);
+        managedUsers.splice(0, managedUsers.length, ...loaded.managedUsers);
+        externalWmsLayers.splice(0, externalWmsLayers.length, ...loaded.wmsLayers);
+        if (loaded.adminCredential) {
+          claimedAdmin = loaded.adminCredential;
+        }
+        pgErrorCode = null;
+        console.log(
+          `[SIG-ARIC] PostgreSQL connecté (${infrastructures.length} infrastructures, ${services.length} services, ${dependencies.length} dépendances).`,
+        );
+        return true;
+      } catch (err) {
+        lastErr = err;
+        pgErrorCode = classifyPgError(err);
+        const nonRetryable =
+          pgErrorCode === 'SCHEMA_MISSING' ||
+          pgErrorCode === 'POSTGIS_MISSING' ||
+          pgErrorCode === 'AUTH_FAILED' ||
+          pgErrorCode === 'DATABASE_NOT_FOUND' ||
+          pgErrorCode === 'SSL_ERROR';
+        if (nonRetryable || attempt >= retries) break;
+        await new Promise((resolve) => setTimeout(resolve, attempt * 2_000));
+      }
+    }
+    const rawCode = extractRawPgCode(lastErr);
+    lastPgRetryFailedAt = Date.now();
+    // Never inject pilotData when PostgreSQL is explicitly configured
+    clearInMemoryForDisconnectedPg();
+    console.error(
+      `[SIG-ARIC] PostgreSQL inaccessible (${pgErrorCode}${rawCode ? ` / ${rawCode}` : ''}) — vérifiez DATABASE_URL / PG* et les migrations.`,
+    );
+    return false;
+  })().finally(() => {
+    pgConnectPromise = null;
+  });
+
+  return pgConnectPromise;
+}
+
 function ensurePgWritable(res: Response): boolean {
   if (isPgConfigured() && !isPgActive()) {
     res.status(503).json({
-      error: 'Base PostgreSQL configurée mais inaccessible. Vérifiez les variables PG* dans votre fichier .env.',
+      error: getPgUnavailableMessage(),
+      ...(pgErrorCode ? { code: pgErrorCode } : {}),
     });
     return false;
   }
@@ -609,7 +727,7 @@ app.get('/api/v1/health', (_req, res) => {
 });
 
 // Require a verified Bearer session for all remaining /api/v1/* routes
-app.use('/api/v1', (req: AuthedRequest, res, next) => {
+app.use('/api/v1', async (req: AuthedRequest, res, next) => {
   const valid = getValidSession(req);
   if (!valid) {
     res.status(401).json({ error: 'Authentification requise. Veuillez vous connecter.' });
@@ -618,6 +736,14 @@ app.use('/api/v1', (req: AuthedRequest, res, next) => {
   req.authSession = valid.session;
   req.authTokenHash = valid.tokenHash;
   res.setHeader('Cache-Control', 'no-store');
+  if (
+    isPgConfigured() &&
+    !isPgActive() &&
+    (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH' || req.method === 'DELETE') &&
+    Date.now() - lastPgRetryFailedAt > 10_000
+  ) {
+    await connectPostgresState(1);
+  }
   next();
 });
 
@@ -3958,39 +4084,7 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (isPgConfigured()) {
-    try {
-      const loaded = await loadAllFromPostgres(ROLES);
-      if (loaded.sectors.length > 0) SECTORS.splice(0, SECTORS.length, ...loaded.sectors);
-      if (loaded.wilayas.length > 0) WILAYAS.splice(0, WILAYAS.length, ...loaded.wilayas);
-      if (loaded.communes.length > 0) COMMUNES.splice(0, COMMUNES.length, ...loaded.communes);
-      ROLES.splice(0, ROLES.length, ...loaded.roles);
-      infrastructures.splice(0, infrastructures.length, ...loaded.infrastructures);
-      services.splice(0, services.length, ...loaded.services);
-      dependencies.splice(0, dependencies.length, ...loaded.dependencies);
-      alternatives.splice(0, alternatives.length, ...loaded.alternatives);
-      auditLogs.splice(0, auditLogs.length, ...loaded.auditLogs);
-      managedUsers.splice(0, managedUsers.length, ...loaded.managedUsers);
-      externalWmsLayers.splice(0, externalWmsLayers.length, ...loaded.wmsLayers);
-      if (loaded.adminCredential) {
-        claimedAdmin = loaded.adminCredential;
-      }
-      console.log(
-        `[SIG-ARIC] PostgreSQL connecté (${infrastructures.length} infrastructures, ${services.length} services, ${dependencies.length} dépendances).`,
-      );
-    } catch (err) {
-      pgErrorCode = classifyPgError(err);
-      // Never inject pilotData when PostgreSQL is explicitly configured via .env
-      infrastructures.splice(0, infrastructures.length);
-      services.splice(0, services.length);
-      dependencies.splice(0, dependencies.length);
-      alternatives.splice(0, alternatives.length);
-      auditLogs.splice(0, auditLogs.length);
-      managedUsers.splice(0, managedUsers.length);
-      externalWmsLayers.splice(0, externalWmsLayers.length);
-      console.error(
-        `[SIG-ARIC] PostgreSQL inaccessible (${pgErrorCode}) — vérifiez votre fichier .env.`,
-      );
-    }
+    await connectPostgresState(3);
   }
 
   if (!isProd) {

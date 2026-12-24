@@ -73,17 +73,25 @@ let pgActive = false;
 
 /** Prend en charge DATABASE_URL (Neon, Render…) en la décomposant en variables PG* si elles sont absentes. */
 function applyDatabaseUrl(): void {
-  const raw = process.env.DATABASE_URL?.trim();
-  if (!raw || process.env.PGHOST?.trim()) return;
+  const rawInput = process.env.DATABASE_URL?.trim();
+  if (!rawInput || process.env.PGHOST?.trim()) return;
+  const raw = rawInput.replace(/^(['"])(.*)\1$/, '$2').trim();
+  if (!raw) return;
   try {
     const u = new URL(raw);
     if (u.protocol !== 'postgres:' && u.protocol !== 'postgresql:') return;
     process.env.PGHOST = u.hostname;
     if (u.port) process.env.PGPORT = u.port;
-    process.env.PGDATABASE = decodeURIComponent(u.pathname.replace(/^\//, ''));
-    process.env.PGUSER = decodeURIComponent(u.username);
-    process.env.PGPASSWORD = decodeURIComponent(u.password);
-    if (!process.env.PGSSLMODE) process.env.PGSSLMODE = u.searchParams.get('sslmode') || 'require';
+    const dbName = decodeURIComponent(u.pathname.replace(/^\//, ''));
+    if (dbName) process.env.PGDATABASE = dbName;
+    if (u.username) process.env.PGUSER = decodeURIComponent(u.username);
+    if (u.password) process.env.PGPASSWORD = decodeURIComponent(u.password);
+    if (!process.env.PGSSLMODE) {
+      const urlSslMode = (u.searchParams.get('sslmode') ?? '').trim().toLowerCase();
+      const isNeon = u.hostname.toLowerCase().endsWith('.neon.tech');
+      process.env.PGSSLMODE =
+        urlSslMode && (!isNeon || urlSslMode !== 'prefer') ? urlSslMode : 'require';
+    }
   } catch {
     console.error('[SIG-ARIC PostgreSQL] DATABASE_URL invalide, ignorée.');
   }
@@ -119,10 +127,13 @@ function getPool(): pg.Pool {
       : false,
     max: 10,
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 6_000,
+    connectionTimeoutMillis: 20_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
   });
   pool.on('error', (err) => {
-    console.error('[SIG-ARIC PostgreSQL] Pool error:', err.message);
+    const code = 'code' in err && err.code ? String(err.code) : 'POOL_ERROR';
+    console.error(`[SIG-ARIC PostgreSQL] Erreur pool (${code}).`);
   });
   return pool;
 }
