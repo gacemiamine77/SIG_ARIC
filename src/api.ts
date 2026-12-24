@@ -340,8 +340,32 @@ export async function fetchAuditLogs(actor: ActorContext): Promise<{ items: Audi
   return handleJson(res);
 }
 
-export async function exportGeoJson(actor: ActorContext): Promise<object> {
-  const res = await fetch('/api/v1/export/geojson', { headers: buildHeaders(actor) });
+export async function exportGeoJson(actor: ActorContext, include: 'all' | 'infrastructures' | 'dependencies' = 'all'): Promise<object> {
+  const qs = new URLSearchParams({ include });
+  const res = await fetch(`/api/v1/export/geojson?${qs.toString()}`, { headers: buildHeaders(actor), cache: 'no-store' });
+  return handleJson<object>(res);
+}
+
+export async function exportInfrastructures(
+  actor: ActorContext,
+  format: 'geojson' | 'json',
+  filters?: { sector?: string; wilaya?: string },
+): Promise<object> {
+  const qs = new URLSearchParams({ format });
+  if (filters?.sector && filters.sector !== 'ALL') qs.set('sector', filters.sector);
+  if (filters?.wilaya && filters.wilaya !== 'ALL') qs.set('wilaya', filters.wilaya);
+  const res = await fetch(`/api/v1/export/infrastructures?${qs.toString()}`, { headers: buildHeaders(actor), cache: 'no-store' });
+  return handleJson<object>(res);
+}
+
+export async function exportDependencies(
+  actor: ActorContext,
+  format: 'geojson' | 'json',
+  wilaya?: string,
+): Promise<object> {
+  const qs = new URLSearchParams({ format });
+  if (wilaya && wilaya !== 'ALL') qs.set('wilaya', wilaya);
+  const res = await fetch(`/api/v1/export/dependencies?${qs.toString()}`, { headers: buildHeaders(actor), cache: 'no-store' });
   return handleJson<object>(res);
 }
 

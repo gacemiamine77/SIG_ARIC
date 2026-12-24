@@ -5,10 +5,7 @@ Toutes les requêtes SQL sont strictement paramétrées (psycopg).
 
 from __future__ import annotations
 
-<<<<<<< HEAD
 import hmac
-=======
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
 import os
 from typing import Dict, List, Optional
 
@@ -27,7 +24,6 @@ ALLOWED_ROLES = {"ADMIN_SEC", "ANALYST_GIS", "MODELER", "DECISION", "AUDITOR"}
 def resolve_actor(
     x_sig_role: str = Header(default="AUDITOR"),
     x_sig_wilaya: Optional[str] = Header(default=None),
-<<<<<<< HEAD
     x_internal_token: Optional[str] = Header(default=None),
 ) -> Dict[str, Optional[str]]:
     """Les en-têtes de rôle ne sont acceptés que d'une passerelle de confiance.
@@ -38,9 +34,6 @@ def resolve_actor(
     expected = os.environ.get("API_INTERNAL_TOKEN", "")
     if not expected or not x_internal_token or not hmac.compare_digest(x_internal_token, expected):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Jeton interne requis.")
-=======
-) -> Dict[str, Optional[str]]:
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
     if x_sig_role not in ALLOWED_ROLES:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Rôle non reconnu.")
     return {"role": x_sig_role, "wilaya": x_sig_wilaya}

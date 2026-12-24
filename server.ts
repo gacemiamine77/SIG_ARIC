@@ -74,14 +74,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-<<<<<<< HEAD
 app.disable('x-powered-by');
 // Derrière le proxy Render : IP client réelle (limitation de connexions, audit)
 if (process.env.TRUST_PROXY !== 'false' && (process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY)) {
   app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
 }
-=======
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
 const largeJsonParser = express.json({ limit: '60mb' });
 app.use('/api/v1/reference/boundaries/import', largeJsonParser);
 app.use('/api/v1/reference/communes/import', largeJsonParser);
@@ -103,15 +100,12 @@ app.use((err: { type?: string; status?: number }, _req: Request, res: Response, 
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-<<<<<<< HEAD
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   if (process.env.NODE_ENV === 'production') {
     res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
   }
-=======
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
   next();
 });
 
@@ -449,15 +443,12 @@ app.get('/api/v1/auth/status', (req, res) => {
 let setupInFlight = false;
 
 app.post('/api/v1/auth/setup', async (req, res) => {
-<<<<<<< HEAD
   // Sécurité : en production, la prise en main anonyme du compte admin est interdite
   // (définir SIGARIC_ADMIN_PASSWORD, ou SIGARIC_ALLOW_SETUP=true pour une initialisation volontaire).
   if (process.env.NODE_ENV === 'production' && process.env.SIGARIC_ALLOW_SETUP !== 'true' && !isAuthConfigured()) {
     res.status(403).json({ error: 'Initialisation publique désactivée en production : définissez SIGARIC_ADMIN_PASSWORD sur le serveur.' });
     return;
   }
-=======
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
   if (isAuthConfigured() || setupInFlight) {
     res.status(409).json({ error: 'Le compte administrateur est déjà configuré.' });
     return;
@@ -561,16 +552,10 @@ app.post('/api/v1/auth/login', (req, res) => {
 
   // Fallback to primary administrator credential (env secret overrides first-run setup)
   const envPwd = getEnvAdminPassword();
-<<<<<<< HEAD
   const envAdminUser = (process.env.SIGARIC_ADMIN_USERNAME ?? 'admin').trim().toLowerCase() || 'admin';
   const primaryMatches =
     envPwd
       ? (!rawUser || rawUser.toLowerCase() === envAdminUser) && verifyPasswordConstantTime(password)
-=======
-  const primaryMatches =
-    envPwd
-      ? verifyPasswordConstantTime(password)
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
       : Boolean(
           claimedAdmin &&
             (!rawUser || rawUser.toLowerCase() === claimedAdmin.username.toLowerCase()) &&
@@ -586,11 +571,7 @@ app.post('/api/v1/auth/login', (req, res) => {
 
   loginFailures.delete(ipKey);
   const displayName = envPwd
-<<<<<<< HEAD
     ? envAdminUser
-=======
-    ? (rawUser || 'admin')
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
     : (claimedAdmin?.username || rawUser || 'admin');
   const { token, session } = createSession(displayName, 'ADMIN_SEC', null);
   recordAudit('ADMIN_SEC', null, 'AUTH_LOGIN', 'M1', 'auth', 'N2_SENSITIVE', 'SUCCESS', `Connexion administrateur ouverte (${displayName}).`);
@@ -621,12 +602,8 @@ app.get('/api/v1/health', (_req, res) => {
     environment: isPgActive() ? 'POSTGRESQL' : 'DEMO',
     storage,
     ...(storage === 'postgresql_disconnected' && pgErrorCode ? { storageError: pgErrorCode } : {}),
-<<<<<<< HEAD
     // Les données chargées sont fictives tant que SIGARIC_DATA_IS_REAL n'est pas explicitement "true"
     dataIsSynthetic: !isPgActive() || process.env.SIGARIC_DATA_IS_REAL !== 'true',
-=======
-    dataIsSynthetic: !isPgActive(),
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
     version: 'v1.0.0-pilot-demo',
   });
 });
@@ -695,11 +672,7 @@ app.get('/api/v1/users', (req: AuthedRequest, res) => {
     res.status(403).json({ error: 'Accès réservé à l’administrateur sécurité.' });
     return;
   }
-<<<<<<< HEAD
   const primaryUsername = getEnvAdminPassword() ? (process.env.SIGARIC_ADMIN_USERNAME ?? 'admin').trim().toLowerCase() || 'admin' : claimedAdmin?.username ?? 'admin';
-=======
-  const primaryUsername = getEnvAdminPassword() ? 'admin' : claimedAdmin?.username ?? 'admin';
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
   const primaryAccount = {
     id: 'primary-admin',
     username: primaryUsername,
@@ -740,11 +713,7 @@ app.post('/api/v1/users', async (req: AuthedRequest, res) => {
     res.status(400).json({ error: 'Rôle invalide.' });
     return;
   }
-<<<<<<< HEAD
   const primaryUsername = (getEnvAdminPassword() ? ((process.env.SIGARIC_ADMIN_USERNAME ?? 'admin').trim() || 'admin') : claimedAdmin?.username ?? 'admin').toLowerCase();
-=======
-  const primaryUsername = (getEnvAdminPassword() ? 'admin' : claimedAdmin?.username ?? 'admin').toLowerCase();
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
   if (
     username.toLowerCase() === primaryUsername ||
     managedUsers.some((u) => u.username.toLowerCase() === username.toLowerCase())
@@ -2441,6 +2410,263 @@ app.get('/api/v1/audit', (req, res) => {
   res.json({ items: auditLogs });
 });
 
+function buildExportMetadata(
+  actor: { role: RoleCode; wilayaScope: string | null },
+  roleDef: { maxClassification: SecurityClassification },
+  allSynthetic: boolean,
+  containsRealData: boolean,
+  extra?: Record<string, unknown>,
+) {
+  return {
+    system: 'SIG-ARIC',
+    environment: containsRealData ? 'MIXED_REVIEW' : 'DEMO',
+    isSynthetic: allSynthetic,
+    containsRealData,
+    exportedAt: new Date().toISOString(),
+    exportedByRole: actor.role,
+    wilayaScope: actor.wilayaScope ?? 'ALL',
+    maxClassification: roleDef.maxClassification,
+    watermark: `SIG-ARIC · ${allSynthetic ? 'SYNTHÉTIQUE' : 'DONNÉES MIXTES'} · ${actor.role} · ${new Date().toISOString().slice(0, 10)}`,
+    ...extra,
+  };
+}
+
+function getBackupAutonomyHours(infra: InfrastructureRecord): number {
+  const backup = infra.components?.find((c) => c.isBackup) ?? infra.components?.[0];
+  return backup?.autonomyHours ?? 6;
+}
+
+function buildInfrastructureGeoFeature(i: InfrastructureRecord) {
+  return {
+    type: 'Feature' as const,
+    id: i.id,
+    geometry: { type: 'Point' as const, coordinates: i.lonLat },
+    properties: {
+      entityKind: 'INFRASTRUCTURE',
+      code: i.code,
+      name: i.name,
+      sectorCode: i.sectorCode,
+      wilayaCode: i.wilayaCode,
+      communeCode: i.communeCode,
+      communeName: i.communeName,
+      ownerName: i.redacted ? undefined : i.ownerName,
+      typeName: i.typeName,
+      classification: i.classification,
+      currentState: i.currentState,
+      validationStatus: i.validationStatus,
+      autonomyHours: i.redacted ? undefined : getBackupAutonomyHours(i),
+      criticality: i.assessment.criticality,
+      vulnerability: i.assessment.vulnerability,
+      exposure: i.assessment.exposure,
+      risk: i.assessment.risk,
+      redacted: Boolean(i.redacted),
+      isSynthetic: i.isSynthetic,
+    },
+  };
+}
+
+function filterVisibleDependenciesForExport(
+  actor: { role: RoleCode; wilayaScope: string | null; maxClassRank: number },
+  wilayaFilter: string | null,
+) {
+  const visibleInfras = filterInfrastructuresForActor(actor).filter((i) => !i.redacted);
+  const infraById = new Map(visibleInfras.map((i) => [i.id, i]));
+  const svcById = new Map(services.map((s) => [s.id, s]));
+
+  const rows: Array<{
+    dep: ServiceDependency;
+    upSvc: ServiceRecord;
+    downSvc: ServiceRecord;
+    upInfra: InfrastructureRecord;
+    downInfra: InfrastructureRecord;
+  }> = [];
+
+  for (const dep of dependencies) {
+    const upSvc = svcById.get(dep.upstreamServiceId);
+    const downSvc = svcById.get(dep.downstreamServiceId);
+    if (!upSvc || !downSvc) continue;
+    const upInfra = infraById.get(upSvc.infrastructureId);
+    const downInfra = infraById.get(downSvc.infrastructureId);
+    if (!upInfra || !downInfra) continue;
+    if (wilayaFilter && upInfra.wilayaCode !== wilayaFilter && downInfra.wilayaCode !== wilayaFilter) continue;
+    rows.push({ dep, upSvc, downSvc, upInfra, downInfra });
+  }
+  return rows;
+}
+
+function buildDependencyGeoFeature(row: ReturnType<typeof filterVisibleDependenciesForExport>[number]) {
+  const { dep, upSvc, downSvc, upInfra, downInfra } = row;
+  return {
+    type: 'Feature' as const,
+    id: dep.id,
+    geometry: {
+      type: 'LineString' as const,
+      coordinates: [upInfra.lonLat, downInfra.lonLat],
+    },
+    properties: {
+      entityKind: 'DEPENDENCY',
+      upstreamCode: upInfra.code,
+      downstreamCode: downInfra.code,
+      upstreamServiceCode: upSvc.code,
+      downstreamServiceCode: downSvc.code,
+      upstreamName: upInfra.name,
+      downstreamName: downInfra.name,
+      upstreamWilaya: upInfra.wilayaCode,
+      downstreamWilaya: downInfra.wilayaCode,
+      nature: dep.nature,
+      intensity: dep.intensity,
+      threshold: dep.threshold,
+      autonomyHours: dep.autonomyHours,
+      rationale: dep.rationale,
+      validationStatus: dep.validationStatus,
+      isSynthetic: dep.isSynthetic,
+    },
+  };
+}
+
+app.get('/api/v1/export/infrastructures', (req, res) => {
+  const actor = getActor(req);
+  const roleDef = ROLES.find((r) => r.code === actor.role);
+  if (!roleDef || !roleDef.permissions.some((p) => p.startsWith('export:'))) {
+    recordAudit(actor.role, actor.wilayaScope, 'EXPORT_INFRASTRUCTURES', 'M9', 'infrastructures', 'N2_SENSITIVE', 'DENIED', `Export infrastructures refusé pour ${actor.role}.`);
+    res.status(403).json({ error: 'Votre rôle ne dispose pas du droit d’export.' });
+    return;
+  }
+
+  const format = String(req.query.format ?? 'geojson').trim().toLowerCase() === 'json' ? 'json' : 'geojson';
+  const sectorFilter = typeof req.query.sector === 'string' && req.query.sector !== 'ALL' ? req.query.sector.trim().toUpperCase() : null;
+  const wilayaFilter = typeof req.query.wilaya === 'string' && req.query.wilaya !== 'ALL' ? normalizeWilayaCode(req.query.wilaya) : null;
+
+  let visible = filterInfrastructuresForActor(actor);
+  if (sectorFilter) visible = visible.filter((i) => i.sectorCode === sectorFilter);
+  if (wilayaFilter) visible = visible.filter((i) => i.wilayaCode === wilayaFilter);
+
+  const containsRealData = visible.some((i) => !i.isSynthetic);
+  const allSynthetic = visible.every((i) => i.isSynthetic);
+  const dateTag = new Date().toISOString().slice(0, 10);
+  const metadata = buildExportMetadata(actor, roleDef, allSynthetic, containsRealData, {
+    dataset: 'infrastructures',
+    count: visible.length,
+    filters: { sector: sectorFilter ?? 'ALL', wilaya: wilayaFilter ?? 'ALL' },
+  });
+
+  recordAudit(
+    actor.role,
+    actor.wilayaScope,
+    'EXPORT_INFRASTRUCTURES',
+    'M9',
+    'infrastructures',
+    roleDef.maxClassification,
+    'SUCCESS',
+    `Export ${format.toUpperCase()} des infrastructures (${visible.length} entité(s)).`,
+  );
+
+  if (format === 'json') {
+    res.setHeader('Content-Disposition', `attachment; filename="sigaric-infrastructures-${dateTag}.json"`);
+    res.json({
+      metadata,
+      items: visible.map((i) => ({
+        code: i.code,
+        name: i.name,
+        sectorCode: i.sectorCode,
+        wilayaCode: i.wilayaCode,
+        communeCode: i.communeCode,
+        communeName: i.communeName,
+        lon: i.lonLat[0],
+        lat: i.lonLat[1],
+        ownerName: i.redacted ? undefined : i.ownerName,
+        typeName: i.typeName,
+        classification: i.classification,
+        currentState: i.currentState,
+        validationStatus: i.validationStatus,
+        autonomyHours: i.redacted ? undefined : getBackupAutonomyHours(i),
+        commissioningYear: i.commissioningYear,
+        quality: i.quality,
+        assessment: i.assessment,
+        redacted: Boolean(i.redacted),
+        isSynthetic: i.isSynthetic,
+      })),
+    });
+    return;
+  }
+
+  res.setHeader('Content-Disposition', `attachment; filename="sigaric-infrastructures-${dateTag}.geojson"`);
+  res.json({
+    type: 'FeatureCollection',
+    name: 'sigaric_infrastructures',
+    metadata,
+    features: visible.map(buildInfrastructureGeoFeature),
+  });
+});
+
+app.get('/api/v1/export/dependencies', (req, res) => {
+  const actor = getActor(req);
+  const roleDef = ROLES.find((r) => r.code === actor.role);
+  if (!roleDef || !roleDef.permissions.some((p) => p.startsWith('export:'))) {
+    recordAudit(actor.role, actor.wilayaScope, 'EXPORT_DEPENDENCIES', 'M9', 'service_dependencies', 'N2_SENSITIVE', 'DENIED', `Export dépendances refusé pour ${actor.role}.`);
+    res.status(403).json({ error: 'Votre rôle ne dispose pas du droit d’export.' });
+    return;
+  }
+
+  const format = String(req.query.format ?? 'geojson').trim().toLowerCase() === 'json' ? 'json' : 'geojson';
+  const wilayaFilter = typeof req.query.wilaya === 'string' && req.query.wilaya !== 'ALL' ? normalizeWilayaCode(req.query.wilaya) : null;
+  const rows = filterVisibleDependenciesForExport(actor, wilayaFilter);
+
+  const containsRealData = rows.some((r) => !r.dep.isSynthetic);
+  const allSynthetic = rows.every((r) => r.dep.isSynthetic);
+  const dateTag = new Date().toISOString().slice(0, 10);
+  const metadata = buildExportMetadata(actor, roleDef, allSynthetic, containsRealData, {
+    dataset: 'dependencies',
+    count: rows.length,
+    filters: { wilaya: wilayaFilter ?? 'ALL' },
+  });
+
+  recordAudit(
+    actor.role,
+    actor.wilayaScope,
+    'EXPORT_DEPENDENCIES',
+    'M9',
+    'service_dependencies',
+    roleDef.maxClassification,
+    'SUCCESS',
+    `Export ${format.toUpperCase()} des dépendances (${rows.length} relation(s)).`,
+  );
+
+  if (format === 'json') {
+    res.setHeader('Content-Disposition', `attachment; filename="sigaric-dependances-${dateTag}.json"`);
+    res.json({
+      metadata,
+      items: rows.map(({ dep, upSvc, downSvc, upInfra, downInfra }) => ({
+        id: dep.id,
+        upstreamCode: upInfra.code,
+        downstreamCode: downInfra.code,
+        upstreamServiceCode: upSvc.code,
+        downstreamServiceCode: downSvc.code,
+        upstreamName: upInfra.name,
+        downstreamName: downInfra.name,
+        upstreamWilaya: upInfra.wilayaCode,
+        downstreamWilaya: downInfra.wilayaCode,
+        nature: dep.nature,
+        intensity: dep.intensity,
+        threshold: dep.threshold,
+        autonomyHours: dep.autonomyHours,
+        rationale: dep.rationale,
+        validationStatus: dep.validationStatus,
+        isSynthetic: dep.isSynthetic,
+      })),
+    });
+    return;
+  }
+
+  res.setHeader('Content-Disposition', `attachment; filename="sigaric-dependances-${dateTag}.geojson"`);
+  res.json({
+    type: 'FeatureCollection',
+    name: 'sigaric_dependencies',
+    metadata,
+    features: rows.map(buildDependencyGeoFeature),
+  });
+});
+
 app.get('/api/v1/export/geojson', (req, res) => {
   const actor = getActor(req);
   const roleDef = ROLES.find((r) => r.code === actor.role);
@@ -2450,42 +2676,36 @@ app.get('/api/v1/export/geojson', (req, res) => {
     return;
   }
 
-  const visible = filterInfrastructuresForActor(actor);
-  const containsRealData = visible.some((i) => !i.isSynthetic);
-  const allSynthetic = visible.every((i) => i.isSynthetic);
+  const include = String(req.query.include ?? 'all').trim().toLowerCase();
+  const visible = include === 'dependencies' ? [] : filterInfrastructuresForActor(actor);
+  const depRows = include === 'infrastructures' ? [] : filterVisibleDependenciesForExport(actor, null);
+  const containsRealData = visible.some((i) => !i.isSynthetic) || depRows.some((r) => !r.dep.isSynthetic);
+  const allSynthetic = visible.every((i) => i.isSynthetic) && depRows.every((r) => r.dep.isSynthetic);
   const featureCollection = {
     type: 'FeatureCollection',
-    metadata: {
-      system: 'SIG-ARIC',
-      environment: containsRealData ? 'MIXED_REVIEW' : 'DEMO',
-      isSynthetic: allSynthetic,
-      containsRealData,
-      exportedAt: new Date().toISOString(),
-      exportedByRole: actor.role,
-      wilayaScope: actor.wilayaScope ?? 'ALL',
-      maxClassification: roleDef.maxClassification,
-      watermark: `SIG-ARIC · ${allSynthetic ? 'SYNTHÉTIQUE' : 'DONNÉES MIXTES'} · ${actor.role} · ${new Date().toISOString().slice(0, 10)}`,
-    },
-    features: visible.map((i) => ({
-      type: 'Feature',
-      id: i.id,
-      geometry: { type: 'Point', coordinates: i.lonLat },
-      properties: {
-        code: i.code,
-        name: i.name,
-        sectorCode: i.sectorCode,
-        wilayaCode: i.wilayaCode,
-        communeName: i.communeName,
-        classification: i.classification,
-        validationStatus: i.validationStatus,
-        redacted: Boolean(i.redacted),
-        isSynthetic: i.isSynthetic,
-      },
-    })),
+    name: 'sigaric_export',
+    metadata: buildExportMetadata(actor, roleDef, allSynthetic, containsRealData, {
+      dataset: include,
+      infrastructuresCount: visible.length,
+      dependenciesCount: depRows.length,
+    }),
+    features: [
+      ...visible.map(buildInfrastructureGeoFeature),
+      ...depRows.map(buildDependencyGeoFeature),
+    ],
   };
 
-  recordAudit(actor.role, actor.wilayaScope, 'EXPORT_GEOJSON', 'M9', 'infrastructures', roleDef.maxClassification, 'SUCCESS', `Export GeoJSON autorisé (${visible.length} entités, ${containsRealData ? 'inclut données réelles' : 'synthétique'}, filigrane apposé).`);
-  res.setHeader('Content-Disposition', `attachment; filename="${allSynthetic ? 'sigaric-pilot-synthetic' : 'sigaric-export-mixte'}.geojson"`);
+  recordAudit(
+    actor.role,
+    actor.wilayaScope,
+    'EXPORT_GEOJSON',
+    'M9',
+    'infrastructures',
+    roleDef.maxClassification,
+    'SUCCESS',
+    `Export GeoJSON autorisé (${visible.length} actif(s), ${depRows.length} lien(s), ${containsRealData ? 'mixte' : 'synthétique'}).`,
+  );
+  res.setHeader('Content-Disposition', `attachment; filename="${allSynthetic ? 'sigaric-pilot-synthetic' : 'sigaric-export-complet'}.geojson"`);
   res.json(featureCollection);
 });
 

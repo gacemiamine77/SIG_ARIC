@@ -11,7 +11,7 @@
     "system": "SIG-ARIC",
     "scenario": "Corridor Oran - Arzew - Bethioua - Boutlélis (Wilaya 31)",
     "isSynthetic": true,
-    "note": "Positions publiques approximatives (EPSG:4326) destinées à la simulation et à la démonstration."
+    "note": "Jeu complet infrastructures (13 Points) et dépendances (18 LineStrings) — positions publiques approximatives (EPSG:4326) destinées à la simulation et à la démonstration."
   },
   "features": [
     {
@@ -311,6 +311,420 @@
       "geometry": {
         "type": "Point",
         "coordinates": [-0.5828, 35.6993]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-HYD-01",
+        "downstreamCode": "ORA-ENE-02",
+        "nature": "PHYSICAL",
+        "typeCode": "GAZ_FUEL",
+        "typeNameFr": "Alimentation en gaz combustible",
+        "intensity": 0.92,
+        "threshold": 0.45,
+        "temporalLagMin": 15,
+        "autonomyHours": 4,
+        "substitutability": 0.15,
+        "transferFunction": "CONVEX_CRITICAL",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "Le complexe gazier d'Arzew alimente la centrale thermique de Marsat El Hadjadj."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.2620, 35.8130], [-0.1931, 35.7993]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-HYD-01",
+        "downstreamCode": "ORA-TRA-01",
+        "nature": "PHYSICAL",
+        "typeCode": "HYDROCARBURES",
+        "typeNameFr": "Flux d'exportation GNL et raffinés",
+        "intensity": 0.88,
+        "threshold": 0.5,
+        "temporalLagMin": 30,
+        "autonomyHours": 8,
+        "substitutability": 0.1,
+        "transferFunction": "LINEAR",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "La raffinerie et le pôle pétrochimique d'Arzew alimentent le terminal gazier de Bethioua."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.2620, 35.8130], [-0.2300, 35.8200]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-ENE-02",
+        "downstreamCode": "ORA-EAU-01",
+        "nature": "PHYSICAL",
+        "typeCode": "ALIM_HT",
+        "typeNameFr": "Alimentation électrique HT",
+        "intensity": 0.95,
+        "threshold": 0.4,
+        "temporalLagMin": 10,
+        "autonomyHours": 2,
+        "substitutability": 0.1,
+        "transferFunction": "STEP_THRESHOLD",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "La SDEM d'El Mactaa dépend fortement de la centrale de Marsat El Hadjadj pour le pompage haute pression."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.1931, 35.7993], [-0.1167, 35.7500]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-ENE-02",
+        "downstreamCode": "ORA-HYD-01",
+        "nature": "PHYSICAL",
+        "typeCode": "ALIM_VAPEUR_HT",
+        "typeNameFr": "Électricité et vapeur industrielle",
+        "intensity": 0.85,
+        "threshold": 0.5,
+        "temporalLagMin": 15,
+        "autonomyHours": 4,
+        "substitutability": 0.2,
+        "transferFunction": "CONVEX_CRITICAL",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "Fourniture d'énergie et de vapeur de procédé au complexe industriel d'Arzew."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.1931, 35.7993], [-0.2620, 35.8130]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-ENE-02",
+        "downstreamCode": "ORA-TEL-02",
+        "nature": "PHYSICAL",
+        "typeCode": "ALIM_SEC",
+        "typeNameFr": "Alimentation électrique station relais",
+        "intensity": 0.8,
+        "threshold": 0.45,
+        "temporalLagMin": 5,
+        "autonomyHours": 4,
+        "substitutability": 0.25,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "Alimentation du relais télécom et de la télégestion SCADA du pôle Arzew / Bethioua."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.1931, 35.7993], [-0.2450, 35.8100]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-ENE-01",
+        "downstreamCode": "ORA-EAU-02",
+        "nature": "PHYSICAL",
+        "typeCode": "ALIM_HT",
+        "typeNameFr": "Alimentation électrique HT",
+        "intensity": 0.9,
+        "threshold": 0.42,
+        "temporalLagMin": 10,
+        "autonomyHours": 2,
+        "substitutability": 0.15,
+        "transferFunction": "STEP_THRESHOLD",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "La centrale de Boutlélis alimente la station de dessalement de Cap Blanc."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.9386, 35.5658], [-1.0333, 35.7000]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-ENE-01",
+        "downstreamCode": "ORA-TEL-01",
+        "nature": "PHYSICAL",
+        "typeCode": "ALIM_HT",
+        "typeNameFr": "Alimentation électrique dorsale",
+        "intensity": 0.78,
+        "threshold": 0.5,
+        "temporalLagMin": 10,
+        "autonomyHours": 6,
+        "substitutability": 0.3,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "La centrale de Boutlélis sécurise le nœud dorsal télécom d'Oran-Centre (avec groupes de secours)."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.9386, 35.5658], [-0.6330, 35.6970]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-ENE-01",
+        "downstreamCode": "ORA-SAN-01",
+        "nature": "PHYSICAL",
+        "typeCode": "ALIM_HT",
+        "typeNameFr": "Alimentation électrique hospitalière",
+        "intensity": 0.85,
+        "threshold": 0.45,
+        "temporalLagMin": 5,
+        "autonomyHours": 24,
+        "substitutability": 0.25,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "Desserte électrique du CHU d'Oran amortie temporairement par des groupes électrogènes."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.9386, 35.5658], [-0.6392, 35.6933]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-ENE-01",
+        "downstreamCode": "ORA-TRA-03",
+        "nature": "PHYSICAL",
+        "typeCode": "ALIM_HT",
+        "typeNameFr": "Alimentation électrique aéroportuaire",
+        "intensity": 0.72,
+        "threshold": 0.5,
+        "temporalLagMin": 10,
+        "autonomyHours": 24,
+        "substitutability": 0.35,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "Alimentation de l'aéroport Ahmed Ben Bella (balisage et systèmes radars soutenus sur secours)."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.9386, 35.5658], [-0.6189, 35.6206]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-EAU-03",
+        "downstreamCode": "ORA-HYD-01",
+        "nature": "PHYSICAL",
+        "typeCode": "EAU_PROCESS",
+        "typeNameFr": "Eau déminéralisée et refroidissement",
+        "intensity": 0.82,
+        "threshold": 0.48,
+        "temporalLagMin": 30,
+        "autonomyHours": 6,
+        "substitutability": 0.2,
+        "transferFunction": "LINEAR",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "La cogénération Kahrama fournit l'eau industrielle indispensable au complexe d'Arzew."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.2833, 35.8500], [-0.2620, 35.8130]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-EAU-01",
+        "downstreamCode": "ORA-SAN-02",
+        "nature": "PHYSICAL",
+        "typeCode": "EAU_POTABLE",
+        "typeNameFr": "Alimentation en eau potable",
+        "intensity": 0.78,
+        "threshold": 0.5,
+        "temporalLagMin": 60,
+        "autonomyHours": 18,
+        "substitutability": 0.25,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "La SDEM d'El Mactaa alimente le corridor est d'Oran dont l'EHU de Bir El Djir."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.1167, 35.7500], [-0.5828, 35.6993]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-EAU-02",
+        "downstreamCode": "ORA-SAN-01",
+        "nature": "PHYSICAL",
+        "typeCode": "EAU_POTABLE",
+        "typeNameFr": "Alimentation en eau potable",
+        "intensity": 0.76,
+        "threshold": 0.5,
+        "temporalLagMin": 60,
+        "autonomyHours": 12,
+        "substitutability": 0.3,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "La SDEM de Cap Blanc approvisionne l'ouest et le centre d'Oran incluant le CHU."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-1.0333, 35.7000], [-0.6392, 35.6933]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-TEL-01",
+        "downstreamCode": "ORA-TEL-02",
+        "nature": "DIGITAL_CYBER",
+        "typeCode": "BACKHAUL_FO",
+        "typeNameFr": "Liaison fibre optique dorsale",
+        "intensity": 0.88,
+        "threshold": 0.45,
+        "temporalLagMin": 2,
+        "autonomyHours": 1,
+        "substitutability": 0.2,
+        "transferFunction": "STEP_THRESHOLD",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "Le nœud dorsal d'Oran-Centre transporte les flux télécoms et SCADA vers Arzew / Bethioua."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.6330, 35.6970], [-0.2450, 35.8100]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-TEL-02",
+        "downstreamCode": "ORA-HYD-01",
+        "nature": "DIGITAL_CYBER",
+        "typeCode": "SCADA_CTRL",
+        "typeNameFr": "Télégestion et contrôle industriel",
+        "intensity": 0.7,
+        "threshold": 0.55,
+        "temporalLagMin": 5,
+        "autonomyHours": 2,
+        "substitutability": 0.3,
+        "transferFunction": "LINEAR",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "Supervision SCADA et coordination des alarmes de sécurité pour la zone industrielle d'Arzew."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.2450, 35.8100], [-0.2620, 35.8130]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-TEL-02",
+        "downstreamCode": "ORA-TRA-01",
+        "nature": "DIGITAL_CYBER",
+        "typeCode": "SCADA_PORT",
+        "typeNameFr": "Signalisation et télécommunications portuaires",
+        "intensity": 0.68,
+        "threshold": 0.55,
+        "temporalLagMin": 5,
+        "autonomyHours": 2,
+        "substitutability": 0.35,
+        "transferFunction": "LINEAR",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "Coordination des opérations maritimes et systèmes de chargement au port de Bethioua."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.2450, 35.8100], [-0.2300, 35.8200]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-TEL-01",
+        "downstreamCode": "ORA-TRA-02",
+        "nature": "DIGITAL_CYBER",
+        "typeCode": "SI_PORTUAIRE",
+        "typeNameFr": "Systèmes d'information portuaires",
+        "intensity": 0.62,
+        "threshold": 0.6,
+        "temporalLagMin": 15,
+        "autonomyHours": 4,
+        "substitutability": 0.4,
+        "transferFunction": "LINEAR",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "Le port d'Oran s'appuie sur la dorsale fibre pour la gestion des flux logistiques et douaniers."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.6330, 35.6970], [-0.6416, 35.7052]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-TEL-01",
+        "downstreamCode": "ORA-TRA-03",
+        "nature": "DIGITAL_CYBER",
+        "typeCode": "COM_AERO",
+        "typeNameFr": "Liaisons télécoms et données aéronautiques",
+        "intensity": 0.74,
+        "threshold": 0.5,
+        "temporalLagMin": 5,
+        "autonomyHours": 4,
+        "substitutability": 0.3,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "Connectivité des systèmes de réservation, contrôle et sûreté de l'aéroport d'Es-Sénia."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.6330, 35.6970], [-0.6189, 35.6206]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "ORA-TRA-02",
+        "downstreamCode": "ORA-SAN-01",
+        "nature": "FUNCTIONAL_ORG",
+        "typeCode": "LOG_INTRANTS",
+        "typeNameFr": "Approvisionnement logistique en intrants médicaux",
+        "intensity": 0.48,
+        "threshold": 0.65,
+        "temporalLagMin": 240,
+        "autonomyHours": 48,
+        "substitutability": 0.55,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "Le port d'Oran contribue à l'acheminement d'équipements et consommables hospitaliers."
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-0.6416, 35.7052], [-0.6392, 35.6933]]
       }
     }
   ]

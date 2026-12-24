@@ -1,13 +1,15 @@
-# Blueprint Render pour SIG-ARIC (Node/Express + React) + base PostgreSQL Neon.
-# A placer a la racine du depot GitHub du projet.
+# Blueprint Render pour SIG-ARIC (Node.js/Express + React) avec PostgreSQL/PostGIS sur Neon.tech
+# À placer à la racine du dépôt GitHub connecté à Render.
+# Aucun secret en dur : renseignez les variables marquées sync: false dans le tableau de bord Render.
+
 services:
   - type: web
     name: sig-aric
     runtime: node
-    plan: free                # s'endort apres 15 min d'inactivite (reveil ~1 min)
-    region: frankfurt
+    plan: free                   # Passer à "starter" pour éviter la mise en veille après 15 min
+    region: frankfurt            # Choisir la même région que votre projet Neon.tech (ex: eu-central-1)
     buildCommand: npm install --include=dev && npm run build
-    startCommand: npm start   # = tsx server.ts (tsx est desormais dans dependencies)
+    startCommand: npm start      # Exécute tsx server.ts (tsx est présent dans dependencies)
     healthCheckPath: /api/v1/health
     autoDeploy: true
     envVars:
@@ -15,22 +17,30 @@ services:
         value: production
       - key: NODE_VERSION
         value: "22"
-      # Mot de passe admin : OBLIGATOIRE, sinon n'importe qui peut creer le compte admin
-      # via POST /api/v1/auth/setup sur l'URL publique.
+
+      # Proxy inverse Render (IP client réelle pour la limitation de requêtes et l'audit)
+      - key: TRUST_PROXY
+        value: "1"
+
+      # --- Authentification administrateur (OBLIGATOIRE en production) ---
+      - key: SIGARIC_ADMIN_USERNAME
+        value: admin
       - key: SIGARIC_ADMIN_PASSWORD
-        sync: false
-      # --- Neon (le code lit PG*, PAS DATABASE_URL) ---
-      - key: PGHOST            # hote DIRECT Neon (sans "-pooler"), ex: ep-xxx.eu-central-1.aws.neon.tech
-        sync: false
-      - key: PGPORT
-        value: "5432"
-      - key: PGDATABASE        # ex: neondb
-        sync: false
-      - key: PGUSER
-        sync: false
-      - key: PGPASSWORD
+        sync: false              # Mot de passe fort à saisir dans Render > Environment
+      - key: SIGARIC_ALLOW_SETUP
+        value: "false"           # Bloquer la création publique anonyme du premier admin
+
+      # --- Indicateur de nature des données ---
+      - key: SIGARIC_DATA_IS_REAL
+        value: "false"           # Passer à "true" uniquement lorsque la base contient des données réelles
+
+      # --- Base PostgreSQL / PostGIS sur Neon.tech ---
+      # Collez l'URL DIRECTE Neon (sans "-pooler") :
+      # postgresql://<user>:<password>@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require
+      # Le serveur décompose automatiquement DATABASE_URL si PGHOST n'est pas défini.
+      - key: DATABASE_URL
         sync: false
       - key: PGSSLMODE
         value: require
-      - key: GEMINI_API_KEY    # optionnel, non utilise par le code actuel
-        sync: false
+      - key: PGSSL_REJECT_UNAUTHORIZED
+        value: "true"

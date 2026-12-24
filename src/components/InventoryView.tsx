@@ -4,6 +4,7 @@ import {
   type ActorContext,
   type InfrastructureWritePayload,
   type SampleGeoJsonPack,
+  exportInfrastructures,
   fetchSampleGeoJson,
   importInfrastructuresBatch,
 } from '../api';
@@ -124,6 +125,36 @@ export function InventoryView({
       i.communeName.toLowerCase().includes(q)
     );
   });
+
+  const [exportingFmt, setExportingFmt] = useState<'geojson' | 'json' | null>(null);
+
+  const handleExportInfras = async (format: 'geojson' | 'json') => {
+    setExportingFmt(format);
+    setFormMsg(null);
+    try {
+      const data = await exportInfrastructures(actor, format, {
+        sector: sectorFilter,
+        wilaya: wilayaFilter,
+      });
+      const dateTag = new Date().toISOString().slice(0, 10);
+      const mime = format === 'geojson' ? 'application/geo+json;charset=utf-8' : 'application/json;charset=utf-8';
+      const ext = format === 'geojson' ? 'geojson' : 'json';
+      downloadTemplate(JSON.stringify(data, null, 2), `sigaric-infrastructures-${dateTag}.${ext}`, mime);
+      setFormMsg({
+        type: 'ok',
+        text: ar
+          ? `تم تصدير المنشآت بصيغة ${format.toUpperCase()} بنجاح.`
+          : `Export ${format.toUpperCase()} des infrastructures téléchargé.`,
+      });
+    } catch (err) {
+      setFormMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : ar ? 'تم رفض التصدير.' : 'Export refusé.',
+      });
+    } finally {
+      setExportingFmt(null);
+    }
+  };
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -346,6 +377,26 @@ export function InventoryView({
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             {ar ? 'تحديث' : 'Rafraîchir'}
+          </button>
+          <button
+            type="button"
+            disabled={exportingFmt !== null}
+            onClick={() => handleExportInfras('geojson')}
+            className="flex items-center gap-1.5 text-xs px-3 py-2 border border-slate-200 bg-white rounded-md hover:bg-slate-50 text-slate-700 disabled:opacity-60 whitespace-nowrap"
+            title={ar ? 'تصدير المنشآت بصيغة GeoJSON' : 'Exporter les infrastructures en GeoJSON (Point)'}
+          >
+            <Download className="w-3.5 h-3.5 text-[#1E40AF]" />
+            {ar ? 'تصدير GeoJSON' : 'GeoJSON'}
+          </button>
+          <button
+            type="button"
+            disabled={exportingFmt !== null}
+            onClick={() => handleExportInfras('json')}
+            className="flex items-center gap-1.5 text-xs px-3 py-2 border border-slate-200 bg-white rounded-md hover:bg-slate-50 text-slate-700 disabled:opacity-60 whitespace-nowrap"
+            title={ar ? 'تصدير المنشآت بصيغة JSON' : 'Exporter les infrastructures en JSON'}
+          >
+            <Download className="w-3.5 h-3.5 text-slate-600" />
+            {ar ? 'تصدير JSON' : 'JSON'}
           </button>
           <button
             onClick={() => {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Download, Plus, RefreshCw, Upload, X } from 'lucide-react';
 import {
+  exportDependencies,
   fetchSampleGeoJson,
   importDependenciesBatch,
   type ActorContext,
@@ -64,8 +65,10 @@ export function DependenciesView({
   const [importResult, setImportResult] = useState<ImportDependencyBatchResponse | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
 
-  const downloadBlob = (content: string, filename: string) => {
-    const blob = new Blob([content], { type: 'application/geo+json;charset=utf-8' });
+  const [exportingDeps, setExportingDeps] = useState<'geojson' | 'json' | null>(null);
+
+  const downloadBlob = (content: string, filename: string, mime = 'application/geo+json;charset=utf-8') => {
+    const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -74,6 +77,31 @@ export function DependenciesView({
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportDeps = async (format: 'geojson' | 'json') => {
+    setExportingDeps(format);
+    setFeedback(null);
+    try {
+      const payload = await exportDependencies(actor, format);
+      const dateTag = new Date().toISOString().slice(0, 10);
+      const mime = format === 'geojson' ? 'application/geo+json;charset=utf-8' : 'application/json;charset=utf-8';
+      const ext = format === 'geojson' ? 'geojson' : 'json';
+      downloadBlob(JSON.stringify(payload, null, 2), `sigaric-dependances-${dateTag}.${ext}`, mime);
+      setFeedback({
+        type: 'ok',
+        msg: ar
+          ? `تم تصدير الترابطات بصيغة ${format.toUpperCase()} بنجاح.`
+          : `Export ${format.toUpperCase()} des dépendances téléchargé.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        msg: err instanceof Error ? err.message : ar ? 'تم رفض التصدير.' : 'Export refusé.',
+      });
+    } finally {
+      setExportingDeps(null);
+    }
   };
 
   const handleDepFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -246,6 +274,26 @@ export function DependenciesView({
               </span>
             </div>
           )}
+          <button
+            type="button"
+            disabled={exportingDeps !== null}
+            onClick={() => handleExportDeps('geojson')}
+            className="flex items-center gap-1.5 text-xs px-3 py-2 border border-slate-200 bg-white rounded-md hover:bg-slate-50 text-slate-700 font-medium disabled:opacity-60 whitespace-nowrap"
+            title={ar ? 'تصدير الترابطات بصيغة GeoJSON' : 'Exporter les dépendances en GeoJSON (LineString)'}
+          >
+            <Download className="w-3.5 h-3.5 text-[#1E40AF]" />
+            {ar ? 'تصدير GeoJSON' : 'GeoJSON'}
+          </button>
+          <button
+            type="button"
+            disabled={exportingDeps !== null}
+            onClick={() => handleExportDeps('json')}
+            className="flex items-center gap-1.5 text-xs px-3 py-2 border border-slate-200 bg-white rounded-md hover:bg-slate-50 text-slate-700 font-medium disabled:opacity-60 whitespace-nowrap"
+            title={ar ? 'تصدير الترابطات بصيغة JSON' : 'Exporter les dépendances en JSON'}
+          >
+            <Download className="w-3.5 h-3.5 text-slate-600" />
+            {ar ? 'تصدير JSON' : 'JSON'}
+          </button>
           <button
             type="button"
             onClick={() => setShowImport((v) => !v)}

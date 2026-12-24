@@ -71,7 +71,6 @@ const KNOWN_WILAYA_EPSG: Record<string, number> = {
 let pool: pg.Pool | null = null;
 let pgActive = false;
 
-<<<<<<< HEAD
 /** Prend en charge DATABASE_URL (Neon, Render…) en la décomposant en variables PG* si elles sont absentes. */
 function applyDatabaseUrl(): void {
   const raw = process.env.DATABASE_URL?.trim();
@@ -92,9 +91,6 @@ function applyDatabaseUrl(): void {
 
 export function isPgConfigured(): boolean {
   applyDatabaseUrl();
-=======
-export function isPgConfigured(): boolean {
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
   return Boolean(
     process.env.PGHOST?.trim() &&
       process.env.PGDATABASE?.trim() &&
@@ -108,10 +104,7 @@ export function isPgActive(): boolean {
 
 function getPool(): pg.Pool {
   if (pool) return pool;
-<<<<<<< HEAD
   applyDatabaseUrl();
-=======
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
   const sslMode = (process.env.PGSSLMODE ?? 'disable').trim().toLowerCase();
   const useSsl = sslMode === 'require' || sslMode === 'verify-full' || sslMode === 'verify-ca';
   pool = new Pool({
@@ -120,14 +113,10 @@ function getPool(): pg.Pool {
     database: process.env.PGDATABASE?.trim(),
     user: process.env.PGUSER?.trim(),
     password: process.env.PGPASSWORD ?? '',
-<<<<<<< HEAD
     // Vérification du certificat : sslmode verify-*, ou PGSSL_REJECT_UNAUTHORIZED=true avec require (Neon : certificat valide)
     ssl: useSsl
       ? { rejectUnauthorized: sslMode !== 'require' || process.env.PGSSL_REJECT_UNAUTHORIZED === 'true' }
       : false,
-=======
-    ssl: useSsl ? { rejectUnauthorized: sslMode !== 'require' } : false,
->>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
     max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 6_000,
