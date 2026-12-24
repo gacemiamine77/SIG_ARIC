@@ -45,7 +45,10 @@ services:
       REDIS_URL: redis://redis:6379/0
       SIGARIC_ENV: ${SIGARIC_ENV:-DEMO}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Definir JWT_SECRET_KEY dans .env}
+<<<<<<< HEAD
       API_INTERNAL_TOKEN: ${API_INTERNAL_TOKEN:?Definir API_INTERNAL_TOKEN dans .env}
+=======
+>>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
     networks:
       - sigaric_internal
     ports:

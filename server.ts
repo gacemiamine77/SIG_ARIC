@@ -74,11 +74,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+<<<<<<< HEAD
 app.disable('x-powered-by');
 // Derrière le proxy Render : IP client réelle (limitation de connexions, audit)
 if (process.env.TRUST_PROXY !== 'false' && (process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY)) {
   app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
 }
+=======
+>>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
 const largeJsonParser = express.json({ limit: '60mb' });
 app.use('/api/v1/reference/boundaries/import', largeJsonParser);
 app.use('/api/v1/reference/communes/import', largeJsonParser);
@@ -100,12 +103,15 @@ app.use((err: { type?: string; status?: number }, _req: Request, res: Response, 
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+<<<<<<< HEAD
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   if (process.env.NODE_ENV === 'production') {
     res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
   }
+=======
+>>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
   next();
 });
 
@@ -443,12 +449,15 @@ app.get('/api/v1/auth/status', (req, res) => {
 let setupInFlight = false;
 
 app.post('/api/v1/auth/setup', async (req, res) => {
+<<<<<<< HEAD
   // Sécurité : en production, la prise en main anonyme du compte admin est interdite
   // (définir SIGARIC_ADMIN_PASSWORD, ou SIGARIC_ALLOW_SETUP=true pour une initialisation volontaire).
   if (process.env.NODE_ENV === 'production' && process.env.SIGARIC_ALLOW_SETUP !== 'true' && !isAuthConfigured()) {
     res.status(403).json({ error: 'Initialisation publique désactivée en production : définissez SIGARIC_ADMIN_PASSWORD sur le serveur.' });
     return;
   }
+=======
+>>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
   if (isAuthConfigured() || setupInFlight) {
     res.status(409).json({ error: 'Le compte administrateur est déjà configuré.' });
     return;
@@ -552,10 +561,16 @@ app.post('/api/v1/auth/login', (req, res) => {
 
   // Fallback to primary administrator credential (env secret overrides first-run setup)
   const envPwd = getEnvAdminPassword();
+<<<<<<< HEAD
   const envAdminUser = (process.env.SIGARIC_ADMIN_USERNAME ?? 'admin').trim().toLowerCase() || 'admin';
   const primaryMatches =
     envPwd
       ? (!rawUser || rawUser.toLowerCase() === envAdminUser) && verifyPasswordConstantTime(password)
+=======
+  const primaryMatches =
+    envPwd
+      ? verifyPasswordConstantTime(password)
+>>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
       : Boolean(
           claimedAdmin &&
             (!rawUser || rawUser.toLowerCase() === claimedAdmin.username.toLowerCase()) &&
@@ -571,7 +586,11 @@ app.post('/api/v1/auth/login', (req, res) => {
 
   loginFailures.delete(ipKey);
   const displayName = envPwd
+<<<<<<< HEAD
     ? envAdminUser
+=======
+    ? (rawUser || 'admin')
+>>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
     : (claimedAdmin?.username || rawUser || 'admin');
   const { token, session } = createSession(displayName, 'ADMIN_SEC', null);
   recordAudit('ADMIN_SEC', null, 'AUTH_LOGIN', 'M1', 'auth', 'N2_SENSITIVE', 'SUCCESS', `Connexion administrateur ouverte (${displayName}).`);
@@ -602,8 +621,12 @@ app.get('/api/v1/health', (_req, res) => {
     environment: isPgActive() ? 'POSTGRESQL' : 'DEMO',
     storage,
     ...(storage === 'postgresql_disconnected' && pgErrorCode ? { storageError: pgErrorCode } : {}),
+<<<<<<< HEAD
     // Les données chargées sont fictives tant que SIGARIC_DATA_IS_REAL n'est pas explicitement "true"
     dataIsSynthetic: !isPgActive() || process.env.SIGARIC_DATA_IS_REAL !== 'true',
+=======
+    dataIsSynthetic: !isPgActive(),
+>>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
     version: 'v1.0.0-pilot-demo',
   });
 });
@@ -672,7 +695,11 @@ app.get('/api/v1/users', (req: AuthedRequest, res) => {
     res.status(403).json({ error: 'Accès réservé à l’administrateur sécurité.' });
     return;
   }
+<<<<<<< HEAD
   const primaryUsername = getEnvAdminPassword() ? (process.env.SIGARIC_ADMIN_USERNAME ?? 'admin').trim().toLowerCase() || 'admin' : claimedAdmin?.username ?? 'admin';
+=======
+  const primaryUsername = getEnvAdminPassword() ? 'admin' : claimedAdmin?.username ?? 'admin';
+>>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
   const primaryAccount = {
     id: 'primary-admin',
     username: primaryUsername,
@@ -713,7 +740,11 @@ app.post('/api/v1/users', async (req: AuthedRequest, res) => {
     res.status(400).json({ error: 'Rôle invalide.' });
     return;
   }
+<<<<<<< HEAD
   const primaryUsername = (getEnvAdminPassword() ? ((process.env.SIGARIC_ADMIN_USERNAME ?? 'admin').trim() || 'admin') : claimedAdmin?.username ?? 'admin').toLowerCase();
+=======
+  const primaryUsername = (getEnvAdminPassword() ? 'admin' : claimedAdmin?.username ?? 'admin').toLowerCase();
+>>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
   if (
     username.toLowerCase() === primaryUsername ||
     managedUsers.some((u) => u.username.toLowerCase() === username.toLowerCase())

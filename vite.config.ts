@@ -39,6 +39,7 @@ export default defineConfig(() => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+<<<<<<< HEAD
     build: {
       chunkSizeWarningLimit: 900,
       rollupOptions: {
@@ -52,6 +53,8 @@ export default defineConfig(() => {
         },
       },
     },
+=======
+>>>>>>> aac4461a9bf867f33bdc92ff0ac03dc87426b3ce
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
