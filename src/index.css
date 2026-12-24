@@ -1,0 +1,582 @@
+@import "tailwindcss";
+@import "ol/ol.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Plus Jakarta Sans", "IBM Plex Sans", system-ui, sans-serif;
+    --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html[lang="ar"] {
+    --font-display: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
+    --font-sans: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f4f6f9;
+    color: #0f172a;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  html.dark body {
+    background-color: #0b1120;
+    color: #f1f5f9;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+  }
+}
+
+.font-mono-tab {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Scientific slate dark mode surfaces across all views */
+html.dark .bg-white,
+html.dark .bg-white\/95 {
+  background-color: #111827 !important;
+}
+
+html.dark .bg-\[\#F4F6F9\],
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/40,
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/70 {
+  background-color: #0b1120 !important;
+}
+
+html.dark .bg-slate-100 {
+  background-color: #1e293b !important;
+}
+
+html.dark .bg-\[\#E9EEF4\] {
+  background-color: #0f172a !important;
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/50 {
+  background-color: rgba(30, 64, 175, 0.22) !important;
+}
+
+html.dark .bg-red-50 {
+  background-color: rgba(153, 27, 27, 0.22) !important;
+}
+
+html.dark .bg-emerald-50 {
+  background-color: rgba(6, 95, 70, 0.22) !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/70 {
+  background-color: rgba(146, 64, 14, 0.22) !important;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-300,
+html.dark .divide-slate-200 > :not(:first-child) {
+  border-color: #293548 !important;
+}
+
+html.dark .border-slate-100,
+html.dark .divide-slate-100 > :not(:first-child) {
+  border-color: #1e293b !important;
+}
+
+html.dark .border-red-200 {
+  border-color: rgba(248, 113, 113, 0.35) !important;
+}
+
+html.dark .border-emerald-200 {
+  border-color: rgba(52, 211, 153, 0.35) !important;
+}
+
+html.dark .border-amber-200 {
+  border-color: rgba(251, 191, 36, 0.35) !important;
+}
+
+html.dark .border-blue-200 {
+  border-color: rgba(96, 165, 250, 0.35) !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+
+html.dark .text-slate-700 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+html.dark .text-slate-400 {
+  color: #64748b !important;
+}
+
+html.dark .text-\[\#1E40AF\] {
+  color: #60a5fa !important;
+}
+
+html.dark .text-red-900,
+html.dark .text-red-800,
+html.dark .text-red-700 {
+  color: #fca5a5 !important;
+}
+
+html.dark .text-emerald-900,
+html.dark .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .text-amber-900,
+html.dark .text-amber-800,
+html.dark .text-amber-700 {
+  color: #fcd34d !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+html.dark tbody tr:hover {
+  background-color: rgba(30, 41, 59, 0.65) !important;
+}
+
+/* Keep SVG diagrams readable in dark mode */
+html.dark svg text[fill="#0F172A"],
+html.dark svg text[fill="#1E293B"],
+html.dark svg text[fill="#334155"] {
+  fill: #e2e8f0;
+}
+
+html.dark svg text[fill="#475569"],
+html.dark svg text[fill="#64748B"] {
+  fill: #94a3b8;
+}
+
+html.dark svg rect[fill="#FFFFFF"],
+html.dark svg rect[fill="#ffffff"] {
+  fill: #111827;
+}
+
+html.dark svg rect[fill="#F8FAFC"] {
+  fill: #0f172a;
+}
+
+/* OpenLayers clean minimal controls */
+.ol-zoom {
+  top: auto !important;
+  bottom: 16px !important;
+  left: 16px !important;
+  background: transparent !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html[dir="rtl"] .ol-zoom {
+  left: auto !important;
+  right: 16px !important;
+}
+
+.ol-zoom button {
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 16px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+html.dark .ol-zoom button {
+  background-color: #111827 !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+.ol-zoom button:hover {
+  background-color: #f8fafc !important;
+  color: #1e40af !important;
+}
+
+html.dark .ol-zoom button:hover {
+  background-color: #1e293b !important;
+  color: #60a5fa !important;
+}
+
+.ol-attribution {
+  font-size: 10px !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-top-left-radius: 4px;
+}
+
+html.dark .ol-attribution {
+  background: rgba(17, 24, 39, 0.88) !important;
+  color: #94a3b8 !important;
+}
+
+html.dark .ol-attribution a {
+  color: #60a5fa !important;
+}
+
+.ol-osm-muted {
+  filter: grayscale(0.78) brightness(1.04) contrast(0.92);
+}
+
+html.dark .ol-osm-muted {
+  filter: invert(0.92) hue-rotate(180deg) grayscale(0.55) brightness(0.92) contrast(0.92);
+}
+
+/* =====================================================================
+   Colorful Theme 1: Océan (Mediterranean teal / cyan)
+   ===================================================================== */
+html[data-theme="ocean"] body,
+html[data-theme="ocean"] .bg-\[\#F4F6F9\] {
+  background-color: #ebf5f9 !important;
+  color: #0c2b3b;
+}
+
+html[data-theme="ocean"] aside,
+html[data-theme="ocean"] header {
+  background-color: #f4fafc !important;
+  border-color: #c5e1ec !important;
+}
+
+html[data-theme="ocean"] .bg-white {
+  background-color: #ffffff !important;
+}
+
+html[data-theme="ocean"] .bg-slate-50,
+html[data-theme="ocean"] .bg-slate-50\/40,
+html[data-theme="ocean"] .bg-slate-50\/60,
+html[data-theme="ocean"] .bg-slate-50\/70 {
+  background-color: #eef7fa !important;
+}
+
+html[data-theme="ocean"] .bg-slate-100,
+html[data-theme="ocean"] .bg-slate-200\/70 {
+  background-color: #dceef4 !important;
+}
+
+html[data-theme="ocean"] .border-slate-200,
+html[data-theme="ocean"] .border-slate-300 {
+  border-color: #c5e1ec !important;
+}
+
+html[data-theme="ocean"] .bg-\[\#1E40AF\] {
+  background-color: #0e7490 !important;
+}
+
+html[data-theme="ocean"] .hover\:bg-\[\#1E3A8A\]:hover {
+  background-color: #155e75 !important;
+}
+
+html[data-theme="ocean"] .text-\[\#1E40AF\] {
+  color: #0e7490 !important;
+}
+
+html[data-theme="ocean"] .bg-blue-50,
+html[data-theme="ocean"] .bg-blue-50\/50,
+html[data-theme="ocean"] .bg-blue-50\/60 {
+  background-color: #dff3f8 !important;
+}
+
+html[data-theme="ocean"] .border-blue-200 {
+  border-color: #99d5e6 !important;
+}
+
+html[data-theme="ocean"] .accent-\[\#1E40AF\] {
+  accent-color: #0e7490;
+}
+
+html[data-theme="ocean"] .ol-osm-muted {
+  filter: saturate(0.85) hue-rotate(8deg) brightness(1.02) contrast(0.94);
+}
+
+/* =====================================================================
+   Colorful Theme 2: Terracotta (warm Maghreb ivory & burnt amber)
+   ===================================================================== */
+html[data-theme="terracotta"] body,
+html[data-theme="terracotta"] .bg-\[\#F4F6F9\] {
+  background-color: #faf2eb !important;
+  color: #2f1f14;
+}
+
+html[data-theme="terracotta"] aside,
+html[data-theme="terracotta"] header {
+  background-color: #fff9f3 !important;
+  border-color: #ebd3bf !important;
+}
+
+html[data-theme="terracotta"] .bg-white {
+  background-color: #fffdf9 !important;
+}
+
+html[data-theme="terracotta"] .bg-slate-50,
+html[data-theme="terracotta"] .bg-slate-50\/40,
+html[data-theme="terracotta"] .bg-slate-50\/60,
+html[data-theme="terracotta"] .bg-slate-50\/70 {
+  background-color: #f6ebe1 !important;
+}
+
+html[data-theme="terracotta"] .bg-slate-100,
+html[data-theme="terracotta"] .bg-slate-200\/70 {
+  background-color: #efe0d2 !important;
+}
+
+html[data-theme="terracotta"] .border-slate-200,
+html[data-theme="terracotta"] .border-slate-300 {
+  border-color: #e6cbb3 !important;
+}
+
+html[data-theme="terracotta"] .bg-\[\#1E40AF\] {
+  background-color: #c2410c !important;
+}
+
+html[data-theme="terracotta"] .hover\:bg-\[\#1E3A8A\]:hover {
+  background-color: #9a3412 !important;
+}
+
+html[data-theme="terracotta"] .text-\[\#1E40AF\] {
+  color: #c2410c !important;
+}
+
+html[data-theme="terracotta"] .bg-blue-50,
+html[data-theme="terracotta"] .bg-blue-50\/50,
+html[data-theme="terracotta"] .bg-blue-50\/60 {
+  background-color: #fde8da !important;
+}
+
+html[data-theme="terracotta"] .border-blue-200 {
+  border-color: #f5bfa0 !important;
+}
+
+html[data-theme="terracotta"] .accent-\[\#1E40AF\] {
+  accent-color: #c2410c;
+}
+
+html[data-theme="terracotta"] .ol-osm-muted {
+  filter: sepia(0.28) saturate(0.9) brightness(1.03) contrast(0.94);
+}
+
+/* =====================================================================
+   Colorful Theme 3: Émeraude (fresh botanical mint & forest green)
+   ===================================================================== */
+html[data-theme="emerald"] body,
+html[data-theme="emerald"] .bg-\[\#F4F6F9\] {
+  background-color: #edf7f2 !important;
+  color: #102a21;
+}
+
+html[data-theme="emerald"] aside,
+html[data-theme="emerald"] header {
+  background-color: #f6fbf8 !important;
+  border-color: #c6e6d7 !important;
+}
+
+html[data-theme="emerald"] .bg-white {
+  background-color: #ffffff !important;
+}
+
+html[data-theme="emerald"] .bg-slate-50,
+html[data-theme="emerald"] .bg-slate-50\/40,
+html[data-theme="emerald"] .bg-slate-50\/60,
+html[data-theme="emerald"] .bg-slate-50\/70 {
+  background-color: #eef8f3 !important;
+}
+
+html[data-theme="emerald"] .bg-slate-100,
+html[data-theme="emerald"] .bg-slate-200\/70 {
+  background-color: #daf0e5 !important;
+}
+
+html[data-theme="emerald"] .border-slate-200,
+html[data-theme="emerald"] .border-slate-300 {
+  border-color: #c6e6d7 !important;
+}
+
+html[data-theme="emerald"] .bg-\[\#1E40AF\] {
+  background-color: #047857 !important;
+}
+
+html[data-theme="emerald"] .hover\:bg-\[\#1E3A8A\]:hover {
+  background-color: #065f46 !important;
+}
+
+html[data-theme="emerald"] .text-\[\#1E40AF\] {
+  color: #047857 !important;
+}
+
+html[data-theme="emerald"] .bg-blue-50,
+html[data-theme="emerald"] .bg-blue-50\/50,
+html[data-theme="emerald"] .bg-blue-50\/60 {
+  background-color: #dcf4ea !important;
+}
+
+html[data-theme="emerald"] .border-blue-200 {
+  border-color: #9edcc1 !important;
+}
+
+html[data-theme="emerald"] .accent-\[\#1E40AF\] {
+  accent-color: #047857;
+}
+
+html[data-theme="emerald"] .ol-osm-muted {
+  filter: saturate(0.75) hue-rotate(-10deg) brightness(1.03) contrast(0.93);
+}
+
+/* =====================================================================
+   Colorful Theme 4: Terracotta foncé (warm sandstone, slightly deeper than light)
+   ===================================================================== */
+html[data-theme="terracotta_dark"] body,
+html[data-theme="terracotta_dark"] .bg-\[\#F4F6F9\],
+html[data-theme="terracotta_dark"] .bg-\[\#E9EEF4\] {
+  background-color: #ebd5c2 !important;
+  color: #2e1a10 !important;
+}
+
+html[data-theme="terracotta_dark"] aside,
+html[data-theme="terracotta_dark"] header {
+  background-color: #f2dfce !important;
+  border-color: #d5af90 !important;
+}
+
+html[data-theme="terracotta_dark"] .bg-white,
+html[data-theme="terracotta_dark"] .bg-white\/95 {
+  background-color: #f9eee4 !important;
+}
+
+html[data-theme="terracotta_dark"] .bg-slate-50,
+html[data-theme="terracotta_dark"] .bg-slate-50\/40,
+html[data-theme="terracotta_dark"] .bg-slate-50\/60,
+html[data-theme="terracotta_dark"] .bg-slate-50\/70 {
+  background-color: #f1dfcf !important;
+}
+
+html[data-theme="terracotta_dark"] .bg-slate-100,
+html[data-theme="terracotta_dark"] .bg-slate-200\/70 {
+  background-color: #e4c7af !important;
+}
+
+html[data-theme="terracotta_dark"] .border-slate-200,
+html[data-theme="terracotta_dark"] .border-slate-300,
+html[data-theme="terracotta_dark"] .divide-slate-200 > :not(:first-child) {
+  border-color: #d5af90 !important;
+}
+
+html[data-theme="terracotta_dark"] .border-slate-100,
+html[data-theme="terracotta_dark"] .divide-slate-100 > :not(:first-child) {
+  border-color: #dfbfa4 !important;
+}
+
+html[data-theme="terracotta_dark"] .text-slate-900,
+html[data-theme="terracotta_dark"] .text-slate-800 {
+  color: #2e1a10 !important;
+}
+
+html[data-theme="terracotta_dark"] .text-slate-700 {
+  color: #4a2f20 !important;
+}
+
+html[data-theme="terracotta_dark"] .text-slate-600,
+html[data-theme="terracotta_dark"] .text-slate-500 {
+  color: #6e4b37 !important;
+}
+
+html[data-theme="terracotta_dark"] .text-slate-400 {
+  color: #8b6750 !important;
+}
+
+html[data-theme="terracotta_dark"] .bg-\[\#1E40AF\] {
+  background-color: #9a3412 !important;
+}
+
+html[data-theme="terracotta_dark"] .hover\:bg-\[\#1E3A8A\]:hover {
+  background-color: #7c2d12 !important;
+}
+
+html[data-theme="terracotta_dark"] .text-\[\#1E40AF\] {
+  color: #9a3412 !important;
+}
+
+html[data-theme="terracotta_dark"] .bg-blue-50,
+html[data-theme="terracotta_dark"] .bg-blue-50\/50,
+html[data-theme="terracotta_dark"] .bg-blue-50\/60 {
+  background-color: #f4ceb4 !important;
+}
+
+html[data-theme="terracotta_dark"] .border-blue-200 {
+  border-color: #e0a37e !important;
+}
+
+html[data-theme="terracotta_dark"] .accent-\[\#1E40AF\] {
+  accent-color: #9a3412;
+}
+
+html[data-theme="terracotta_dark"] input,
+html[data-theme="terracotta_dark"] select,
+html[data-theme="terracotta_dark"] textarea {
+  background-color: #fdf7f1;
+  color: #2e1a10;
+  border-color: #d5af90;
+}
+
+html[data-theme="terracotta_dark"] input::placeholder,
+html[data-theme="terracotta_dark"] textarea::placeholder {
+  color: #8b6750;
+}
+
+html[data-theme="terracotta_dark"] tbody tr:hover {
+  background-color: rgba(213, 175, 144, 0.28) !important;
+}
+
+html[data-theme="terracotta_dark"] .ol-zoom button {
+  background-color: #f9eee4 !important;
+  color: #2e1a10 !important;
+  border-color: #d5af90 !important;
+}
+
+html[data-theme="terracotta_dark"] .ol-zoom button:hover {
+  background-color: #f1dfcf !important;
+  color: #9a3412 !important;
+}
+
+html[data-theme="terracotta_dark"] .ol-attribution {
+  background: rgba(249, 238, 228, 0.9) !important;
+  color: #6e4b37 !important;
+}
+
+html[data-theme="terracotta_dark"] .ol-attribution a {
+  color: #9a3412 !important;
+}
+
+html[data-theme="terracotta_dark"] .ol-osm-muted {
+  filter: sepia(0.38) saturate(0.95) brightness(0.98) contrast(0.96);
+}

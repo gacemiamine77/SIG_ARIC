@@ -1,0 +1,36 @@
+# Blueprint Render pour SIG-ARIC (Node/Express + React) + base PostgreSQL Neon.
+# A placer a la racine du depot GitHub du projet.
+services:
+  - type: web
+    name: sig-aric
+    runtime: node
+    plan: free                # s'endort apres 15 min d'inactivite (reveil ~1 min)
+    region: frankfurt
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start   # = tsx server.ts (tsx est desormais dans dependencies)
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      # Mot de passe admin : OBLIGATOIRE, sinon n'importe qui peut creer le compte admin
+      # via POST /api/v1/auth/setup sur l'URL publique.
+      - key: SIGARIC_ADMIN_PASSWORD
+        sync: false
+      # --- Neon (le code lit PG*, PAS DATABASE_URL) ---
+      - key: PGHOST            # hote DIRECT Neon (sans "-pooler"), ex: ep-xxx.eu-central-1.aws.neon.tech
+        sync: false
+      - key: PGPORT
+        value: "5432"
+      - key: PGDATABASE        # ex: neondb
+        sync: false
+      - key: PGUSER
+        sync: false
+      - key: PGPASSWORD
+        sync: false
+      - key: PGSSLMODE
+        value: require
+      - key: GEMINI_API_KEY    # optionnel, non utilise par le code actuel
+        sync: false

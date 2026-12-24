@@ -1,0 +1,317 @@
+{
+  "type": "FeatureCollection",
+  "name": "sigaric_oran_arzew_scenario",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "metadata": {
+    "system": "SIG-ARIC",
+    "scenario": "Corridor Oran - Arzew - Bethioua - Boutlélis (Wilaya 31)",
+    "isSynthetic": true,
+    "note": "Positions publiques approximatives (EPSG:4326) destinées à la simulation et à la démonstration."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-ENE-01",
+        "name": "Centrale électrique à turbines à gaz de Boutlélis",
+        "sectorCode": "ENE",
+        "wilayaCode": "31",
+        "communeCode": "3114",
+        "communeName": "Boutlélis",
+        "typeName": "Centrale électrique (turbines à gaz)",
+        "ownerName": "Opérateur électricité (ouest)",
+        "classification": "N3_CRITICAL",
+        "autonomyHours": 4,
+        "criticality": 0.92,
+        "vulnerability": 0.52,
+        "exposure": 0.45,
+        "risk": 0.62
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.9386, 35.5658]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-ENE-02",
+        "name": "Centrale thermique de Marsat El Hadjadj (Arzew)",
+        "sectorCode": "ENE",
+        "wilayaCode": "31",
+        "communeCode": "3109",
+        "communeName": "Marsat El Hadjadj",
+        "typeName": "Centrale thermique (électricité et vapeur)",
+        "ownerName": "Opérateur électricité (pôle Arzew)",
+        "classification": "N3_CRITICAL",
+        "autonomyHours": 6,
+        "criticality": 0.96,
+        "vulnerability": 0.60,
+        "exposure": 0.68,
+        "risk": 0.74
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.1931, 35.7993]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-HYD-01",
+        "name": "Zone industrielle d'Arzew / Raffinerie RA1Z",
+        "sectorCode": "HYD",
+        "wilayaCode": "31",
+        "communeCode": "3107",
+        "communeName": "Arzew",
+        "typeName": "Raffinerie et complexe gaz/pétrochimie",
+        "ownerName": "Opérateur hydrocarbures (Arzew)",
+        "classification": "N3_CRITICAL",
+        "autonomyHours": 8,
+        "criticality": 0.98,
+        "vulnerability": 0.58,
+        "exposure": 0.72,
+        "risk": 0.78
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.2620, 35.8130]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-EAU-01",
+        "name": "Station de dessalement (SDEM) d'El Mactaa",
+        "sectorCode": "EAU",
+        "wilayaCode": "31",
+        "communeCode": "3109",
+        "communeName": "Marsat El Hadjadj",
+        "typeName": "Station de dessalement (~460 000–500 000 m³/j)",
+        "ownerName": "Opérateur dessalement & eau",
+        "classification": "N3_CRITICAL",
+        "autonomyHours": 2,
+        "criticality": 0.95,
+        "vulnerability": 0.66,
+        "exposure": 0.62,
+        "risk": 0.76
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.1167, 35.7500]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-EAU-02",
+        "name": "Station de dessalement (SDEM) de Cap Blanc",
+        "sectorCode": "EAU",
+        "wilayaCode": "31",
+        "communeCode": "3115",
+        "communeName": "Aïn El Kerma",
+        "typeName": "Station de dessalement (300 000 m³/j)",
+        "ownerName": "Opérateur dessalement & eau",
+        "classification": "N2_SENSITIVE",
+        "autonomyHours": 2,
+        "criticality": 0.88,
+        "vulnerability": 0.54,
+        "exposure": 0.55,
+        "risk": 0.64
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-1.0333, 35.7000]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-EAU-03",
+        "name": "Station de dessalement et cogénération Kahrama",
+        "sectorCode": "EAU",
+        "wilayaCode": "31",
+        "communeCode": "3107",
+        "communeName": "Arzew",
+        "typeName": "SDEM & cogénération (~90 000 m³/j)",
+        "ownerName": "Opérateur cogénération Arzew",
+        "classification": "N2_SENSITIVE",
+        "autonomyHours": 4,
+        "criticality": 0.84,
+        "vulnerability": 0.57,
+        "exposure": 0.66,
+        "risk": 0.67
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.2833, 35.8500]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-TEL-01",
+        "name": "Nœud dorsal fibre optique & télécom Oran-Centre",
+        "sectorCode": "TEL",
+        "wilayaCode": "31",
+        "communeCode": "3101",
+        "communeName": "Oran",
+        "typeName": "Nœud de transmission fibre & commutation",
+        "ownerName": "Opérateur télécom national",
+        "classification": "N2_SENSITIVE",
+        "autonomyHours": 6,
+        "criticality": 0.87,
+        "vulnerability": 0.49,
+        "exposure": 0.42,
+        "risk": 0.58
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.6330, 35.6970]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-TEL-02",
+        "name": "Relais mobile & télégestion SCADA Arzew / Bethioua",
+        "sectorCode": "TEL",
+        "wilayaCode": "31",
+        "communeCode": "3108",
+        "communeName": "Bethioua",
+        "typeName": "Station relais télécom & SCADA industriel",
+        "ownerName": "Opérateur télécom industriel",
+        "classification": "N2_SENSITIVE",
+        "autonomyHours": 4,
+        "criticality": 0.82,
+        "vulnerability": 0.61,
+        "exposure": 0.64,
+        "risk": 0.66
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.2450, 35.8100]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-TRA-01",
+        "name": "Port de Bethioua / Arzew (terminal gazier)",
+        "sectorCode": "TRA",
+        "wilayaCode": "31",
+        "communeCode": "3108",
+        "communeName": "Bethioua",
+        "typeName": "Port énergétique & industriel",
+        "ownerName": "Autorité portuaire Arzew-Bethioua",
+        "classification": "N3_CRITICAL",
+        "autonomyHours": 6,
+        "criticality": 0.94,
+        "vulnerability": 0.56,
+        "exposure": 0.70,
+        "risk": 0.73
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.2300, 35.8200]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-TRA-02",
+        "name": "Port d'Oran",
+        "sectorCode": "TRA",
+        "wilayaCode": "31",
+        "communeCode": "3101",
+        "communeName": "Oran",
+        "typeName": "Port commercial et gare maritime",
+        "ownerName": "Entreprise portuaire d'Oran",
+        "classification": "N2_SENSITIVE",
+        "autonomyHours": 8,
+        "criticality": 0.80,
+        "vulnerability": 0.48,
+        "exposure": 0.52,
+        "risk": 0.55
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.6416, 35.7052]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-TRA-03",
+        "name": "Aéroport International Ahmed Ben Bella (Es-Sénia)",
+        "sectorCode": "TRA",
+        "wilayaCode": "31",
+        "communeCode": "3104",
+        "communeName": "Es-Sénia",
+        "typeName": "Aéroport international (DAOO)",
+        "ownerName": "Gestionnaire aéroportuaire ouest",
+        "classification": "N2_SENSITIVE",
+        "autonomyHours": 24,
+        "criticality": 0.85,
+        "vulnerability": 0.40,
+        "exposure": 0.44,
+        "risk": 0.52
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.6189, 35.6206]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-SAN-01",
+        "name": "CHU Dr. Benaouda Benzerdjeb (Oran)",
+        "sectorCode": "SAN",
+        "wilayaCode": "31",
+        "communeCode": "3101",
+        "communeName": "Oran",
+        "typeName": "Centre Hospitalier Universitaire",
+        "ownerName": "Établissement public hospitalier",
+        "classification": "N2_SENSITIVE",
+        "autonomyHours": 24,
+        "criticality": 0.91,
+        "vulnerability": 0.46,
+        "exposure": 0.38,
+        "risk": 0.54
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.6392, 35.6933]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "ORA-SAN-02",
+        "name": "EHU 1er Novembre 1954 (Bir El Djir)",
+        "sectorCode": "SAN",
+        "wilayaCode": "31",
+        "communeCode": "3105",
+        "communeName": "Bir El Djir",
+        "typeName": "Établissement Hospitalier Universitaire",
+        "ownerName": "Établissement public hospitalier",
+        "classification": "N2_SENSITIVE",
+        "autonomyHours": 36,
+        "criticality": 0.90,
+        "vulnerability": 0.42,
+        "exposure": 0.35,
+        "risk": 0.50
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.5828, 35.6993]
+      }
+    }
+  ]
+}

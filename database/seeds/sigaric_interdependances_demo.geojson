@@ -1,0 +1,752 @@
+{
+  "type": "FeatureCollection",
+  "name": "SIG-ARIC Demo — Interdépendances Alger–Blida–Boumerdès",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-35-HYD-001",
+        "downstreamCode": "DEMO-16-ENE-001",
+        "upstreamName": "Station Détente Gaz Est",
+        "downstreamName": "Poste Source Est 220/60 kV",
+        "upstreamServiceCode": "SVC-DEMO-HYD-01",
+        "downstreamServiceCode": "SVC-DEMO-ENE-01",
+        "typeCode": "GAS_FUEL",
+        "typeNameFr": "Approvisionnement gaz",
+        "nature": "PHYSICAL",
+        "intensity": 0.72,
+        "threshold": 0.6,
+        "temporalLagMin": 60,
+        "autonomyHours": 6,
+        "substitutability": 0.25,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "EXPERT_NORMATIVE",
+        "rationale": "Alimentation des turbines en gaz combustible (boucle énergie-gaz).",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.475,
+            36.752
+          ],
+          [
+            3.285,
+            36.735
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-ENE-001",
+        "downstreamCode": "DEMO-35-HYD-001",
+        "upstreamName": "Poste Source Est 220/60 kV",
+        "downstreamName": "Station Détente Gaz Est",
+        "upstreamServiceCode": "SVC-DEMO-ENE-01",
+        "downstreamServiceCode": "SVC-DEMO-HYD-01",
+        "typeCode": "ELEC_POWER",
+        "typeNameFr": "Alimentation électrique",
+        "nature": "PHYSICAL",
+        "intensity": 0.45,
+        "threshold": 0.5,
+        "temporalLagMin": 0,
+        "autonomyHours": 6,
+        "substitutability": 0.3,
+        "transferFunction": "LINEAR",
+        "confidence": "EXPERT_NORMATIVE",
+        "rationale": "Auxiliaires et téléconduite de la station de détente.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.285,
+            36.735
+          ],
+          [
+            3.475,
+            36.752
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-ENE-001",
+        "downstreamCode": "DEMO-35-EAU-001",
+        "upstreamName": "Poste Source Est 220/60 kV",
+        "downstreamName": "Station Dessalement Littoral",
+        "upstreamServiceCode": "SVC-DEMO-ENE-01",
+        "downstreamServiceCode": "SVC-DEMO-EAU-01",
+        "typeCode": "ELEC_POWER",
+        "typeNameFr": "Alimentation électrique",
+        "nature": "PHYSICAL",
+        "intensity": 0.92,
+        "threshold": 0.65,
+        "temporalLagMin": 0,
+        "autonomyHours": 4,
+        "substitutability": 0.2,
+        "transferFunction": "STEP_THRESHOLD",
+        "confidence": "VERIFIED_FIELD",
+        "rationale": "Pompage osmose inverse haute pression fortement électro-intensif.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.285,
+            36.735
+          ],
+          [
+            3.418,
+            36.774
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-ENE-001",
+        "downstreamCode": "DEMO-16-SAN-001",
+        "upstreamName": "Poste Source Est 220/60 kV",
+        "downstreamName": "CHU Référent Pilote Alger",
+        "upstreamServiceCode": "SVC-DEMO-ENE-01",
+        "downstreamServiceCode": "SVC-DEMO-SAN-01",
+        "typeCode": "ELEC_POWER",
+        "typeNameFr": "Alimentation électrique",
+        "nature": "PHYSICAL",
+        "intensity": 0.95,
+        "threshold": 0.7,
+        "temporalLagMin": 0,
+        "autonomyHours": 12,
+        "substitutability": 0.45,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "VERIFIED_FIELD",
+        "rationale": "Groupes électrogènes couvrant 12h avant besoin de ravitaillement carburant.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.285,
+            36.735
+          ],
+          [
+            3.058,
+            36.764
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-35-EAU-001",
+        "downstreamCode": "DEMO-16-SAN-001",
+        "upstreamName": "Station Dessalement Littoral",
+        "downstreamName": "CHU Référent Pilote Alger",
+        "upstreamServiceCode": "SVC-DEMO-EAU-01",
+        "downstreamServiceCode": "SVC-DEMO-SAN-01",
+        "typeCode": "WATER_SUPPLY",
+        "typeNameFr": "Alimentation hydraulique",
+        "nature": "PHYSICAL",
+        "intensity": 0.8,
+        "threshold": 0.55,
+        "temporalLagMin": 60,
+        "autonomyHours": 8,
+        "substitutability": 0.3,
+        "transferFunction": "LINEAR",
+        "confidence": "VERIFIED_FIELD",
+        "rationale": "Stérilisation, dialyse et hygiène hospitalière critique.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.418,
+            36.774
+          ],
+          [
+            3.058,
+            36.764
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-ENE-001",
+        "downstreamCode": "DEMO-16-TEL-001",
+        "upstreamName": "Poste Source Est 220/60 kV",
+        "downstreamName": "Datacenter Régional Centre",
+        "upstreamServiceCode": "SVC-DEMO-ENE-01",
+        "downstreamServiceCode": "SVC-DEMO-TEL-01",
+        "typeCode": "ELEC_POWER",
+        "typeNameFr": "Alimentation électrique",
+        "nature": "PHYSICAL",
+        "intensity": 0.85,
+        "threshold": 0.6,
+        "temporalLagMin": 0,
+        "autonomyHours": 18,
+        "substitutability": 0.5,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "EXPERT_NORMATIVE",
+        "rationale": "Onduleurs et groupes électrogènes autonomes pendant 18h.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.285,
+            36.735
+          ],
+          [
+            3.204,
+            36.712
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-TEL-001",
+        "downstreamCode": "DEMO-16-FIN-001",
+        "upstreamName": "Datacenter Régional Centre",
+        "downstreamName": "Plateforme Paiement Centre",
+        "upstreamServiceCode": "SVC-DEMO-TEL-01",
+        "downstreamServiceCode": "SVC-DEMO-FIN-01",
+        "typeCode": "TELECOM_SCADA",
+        "typeNameFr": "Télécoms / Fibre / Cloud",
+        "nature": "DIGITAL_CYBER",
+        "intensity": 0.92,
+        "threshold": 0.5,
+        "temporalLagMin": 5,
+        "autonomyHours": 2,
+        "substitutability": 0.25,
+        "transferFunction": "STEP_THRESHOLD",
+        "confidence": "HYPOTHETICAL",
+        "rationale": "Transit optique indispensable à la compensation interbancaire.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.204,
+            36.712
+          ],
+          [
+            3.135,
+            36.721
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-TEL-001",
+        "downstreamCode": "DEMO-09-PRC-001",
+        "upstreamName": "Datacenter Régional Centre",
+        "downstreamName": "Centre Coordination Secours",
+        "upstreamServiceCode": "SVC-DEMO-TEL-01",
+        "downstreamServiceCode": "SVC-DEMO-PRC-01",
+        "typeCode": "TELECOM_SCADA",
+        "typeNameFr": "Télécoms / Fibre / Cloud",
+        "nature": "DIGITAL_CYBER",
+        "intensity": 0.38,
+        "threshold": 0.3,
+        "temporalLagMin": 15,
+        "autonomyHours": 24,
+        "substitutability": 0.72,
+        "transferFunction": "LINEAR",
+        "confidence": "VERIFIED_FIELD",
+        "rationale": "Radio tactique autonome limitant fortement l’exposition télécom.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.204,
+            36.712
+          ],
+          [
+            2.828,
+            36.472
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-TEL-001",
+        "downstreamCode": "DEMO-16-ADM-001",
+        "upstreamName": "Datacenter Régional Centre",
+        "downstreamName": "Centre Gestion Territoriale",
+        "upstreamServiceCode": "SVC-DEMO-TEL-01",
+        "downstreamServiceCode": "SVC-DEMO-ADM-01",
+        "typeCode": "TELECOM_SCADA",
+        "typeNameFr": "Télécoms / Fibre / Cloud",
+        "nature": "DIGITAL_CYBER",
+        "intensity": 0.68,
+        "threshold": 0.45,
+        "temporalLagMin": 15,
+        "autonomyHours": 6,
+        "substitutability": 0.4,
+        "transferFunction": "LINEAR",
+        "confidence": "EXPERT_NORMATIVE",
+        "rationale": "Messagerie inter-services et portails administratifs.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.204,
+            36.712
+          ],
+          [
+            3.042,
+            36.774
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-ENE-001",
+        "downstreamCode": "DEMO-16-LOG-001",
+        "upstreamName": "Poste Source Est 220/60 kV",
+        "downstreamName": "Plateforme Logistique Rouïba",
+        "upstreamServiceCode": "SVC-DEMO-ENE-01",
+        "downstreamServiceCode": "SVC-DEMO-LOG-01",
+        "typeCode": "ELEC_POWER",
+        "typeNameFr": "Alimentation électrique",
+        "nature": "PHYSICAL",
+        "intensity": 0.78,
+        "threshold": 0.6,
+        "temporalLagMin": 30,
+        "autonomyHours": 10,
+        "substitutability": 0.25,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "INFERRED_MODEL",
+        "rationale": "Maintien de la chaîne du froid pharmaceutique et alimentaire.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.285,
+            36.735
+          ],
+          [
+            3.262,
+            36.726
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-ENE-001",
+        "downstreamCode": "DEMO-16-IND-001",
+        "upstreamName": "Poste Source Est 220/60 kV",
+        "downstreamName": "Zone Industrielle Agro-Centre",
+        "upstreamServiceCode": "SVC-DEMO-ENE-01",
+        "downstreamServiceCode": "SVC-DEMO-IND-01",
+        "typeCode": "ELEC_POWER",
+        "typeNameFr": "Alimentation électrique",
+        "nature": "PHYSICAL",
+        "intensity": 0.88,
+        "threshold": 0.65,
+        "temporalLagMin": 0,
+        "autonomyHours": 2,
+        "substitutability": 0.15,
+        "transferFunction": "STEP_THRESHOLD",
+        "confidence": "INFERRED_MODEL",
+        "rationale": "Alimentation continue des lignes agroalimentaires.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.285,
+            36.735
+          ],
+          [
+            3.308,
+            36.722
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-35-EAU-001",
+        "downstreamCode": "DEMO-16-IND-001",
+        "upstreamName": "Station Dessalement Littoral",
+        "downstreamName": "Zone Industrielle Agro-Centre",
+        "upstreamServiceCode": "SVC-DEMO-EAU-01",
+        "downstreamServiceCode": "SVC-DEMO-IND-01",
+        "typeCode": "WATER_SUPPLY",
+        "typeNameFr": "Alimentation hydraulique",
+        "nature": "PHYSICAL",
+        "intensity": 0.55,
+        "threshold": 0.5,
+        "temporalLagMin": 90,
+        "autonomyHours": 6,
+        "substitutability": 0.2,
+        "transferFunction": "LINEAR",
+        "confidence": "INFERRED_MODEL",
+        "rationale": "Eau de procédé et lavage industriel.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.418,
+            36.774
+          ],
+          [
+            3.308,
+            36.722
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-LOG-001",
+        "downstreamCode": "DEMO-16-SAN-001",
+        "upstreamName": "Plateforme Logistique Rouïba",
+        "downstreamName": "CHU Référent Pilote Alger",
+        "upstreamServiceCode": "SVC-DEMO-LOG-01",
+        "downstreamServiceCode": "SVC-DEMO-SAN-01",
+        "typeCode": "LOG_ORG",
+        "typeNameFr": "Approvisionnement logistique",
+        "nature": "FUNCTIONAL_ORG",
+        "intensity": 0.52,
+        "threshold": 0.45,
+        "temporalLagMin": 180,
+        "autonomyHours": 24,
+        "substitutability": 0.5,
+        "transferFunction": "LINEAR",
+        "confidence": "EXPERT_NORMATIVE",
+        "rationale": "Ravitaillement en consommables médicaux et oxygène.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.262,
+            36.726
+          ],
+          [
+            3.058,
+            36.764
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-LOG-001",
+        "downstreamCode": "DEMO-09-AGR-001",
+        "upstreamName": "Plateforme Logistique Rouïba",
+        "downstreamName": "Silos & Stockage Mitidja",
+        "upstreamServiceCode": "SVC-DEMO-LOG-01",
+        "downstreamServiceCode": "SVC-DEMO-AGR-01",
+        "typeCode": "LOG_ORG",
+        "typeNameFr": "Approvisionnement logistique",
+        "nature": "FUNCTIONAL_ORG",
+        "intensity": 0.46,
+        "threshold": 0.4,
+        "temporalLagMin": 240,
+        "autonomyHours": 36,
+        "substitutability": 0.55,
+        "transferFunction": "LINEAR",
+        "confidence": "EXPERT_NORMATIVE",
+        "rationale": "Distribution et rotation des stocks céréaliers.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.262,
+            36.726
+          ],
+          [
+            2.936,
+            36.561
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-09-ENE-002",
+        "downstreamCode": "DEMO-09-SAN-002",
+        "upstreamName": "Poste Secours Mitidja 220/60 kV",
+        "downstreamName": "EPH Régional Blida",
+        "upstreamServiceCode": "SVC-DEMO-ENE-02",
+        "downstreamServiceCode": "SVC-DEMO-SAN-02",
+        "typeCode": "ELEC_POWER",
+        "typeNameFr": "Alimentation électrique",
+        "nature": "PHYSICAL",
+        "intensity": 0.9,
+        "threshold": 0.65,
+        "temporalLagMin": 0,
+        "autonomyHours": 16,
+        "substitutability": 0.4,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "EXPERT_NORMATIVE",
+        "rationale": "Desserte HT directe avec groupe électrogène interne.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            2.912,
+            36.578
+          ],
+          [
+            2.846,
+            36.485
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-09-EAU-002",
+        "downstreamCode": "DEMO-09-SAN-002",
+        "upstreamName": "Réservoir & Pompage Chiffa",
+        "downstreamName": "EPH Régional Blida",
+        "upstreamServiceCode": "SVC-DEMO-EAU-02",
+        "downstreamServiceCode": "SVC-DEMO-SAN-02",
+        "typeCode": "WATER_SUPPLY",
+        "typeNameFr": "Alimentation hydraulique",
+        "nature": "PHYSICAL",
+        "intensity": 0.72,
+        "threshold": 0.5,
+        "temporalLagMin": 60,
+        "autonomyHours": 18,
+        "substitutability": 0.35,
+        "transferFunction": "LINEAR",
+        "confidence": "EXPERT_NORMATIVE",
+        "rationale": "Adduction gravitaire régionale sécurisée.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            2.792,
+            36.458
+          ],
+          [
+            2.846,
+            36.485
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-ENE-001",
+        "downstreamCode": "DEMO-16-TRA-001",
+        "upstreamName": "Poste Source Est 220/60 kV",
+        "downstreamName": "Plateforme Aéroportuaire Centre",
+        "upstreamServiceCode": "SVC-DEMO-ENE-01",
+        "downstreamServiceCode": "SVC-DEMO-TRA-01",
+        "typeCode": "ELEC_POWER",
+        "typeNameFr": "Alimentation électrique",
+        "nature": "PHYSICAL",
+        "intensity": 0.75,
+        "threshold": 0.6,
+        "temporalLagMin": 0,
+        "autonomyHours": 24,
+        "substitutability": 0.55,
+        "transferFunction": "CONCAVE_BUFFER",
+        "confidence": "EXPERT_NORMATIVE",
+        "rationale": "Balisage, contrôle et gestion terminaux avec groupes autonomes.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.285,
+            36.735
+          ],
+          [
+            3.218,
+            36.694
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-TEL-001",
+        "downstreamCode": "DEMO-16-TRA-001",
+        "upstreamName": "Datacenter Régional Centre",
+        "downstreamName": "Plateforme Aéroportuaire Centre",
+        "upstreamServiceCode": "SVC-DEMO-TEL-01",
+        "downstreamServiceCode": "SVC-DEMO-TRA-01",
+        "typeCode": "TELECOM_SCADA",
+        "typeNameFr": "Télécoms / Fibre / Cloud",
+        "nature": "DIGITAL_CYBER",
+        "intensity": 0.58,
+        "threshold": 0.45,
+        "temporalLagMin": 15,
+        "autonomyHours": 8,
+        "substitutability": 0.5,
+        "transferFunction": "LINEAR",
+        "confidence": "EXPERT_NORMATIVE",
+        "rationale": "Systèmes de planification et coordination trafic.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.204,
+            36.712
+          ],
+          [
+            3.218,
+            36.694
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-16-TRA-001",
+        "downstreamCode": "DEMO-16-LOG-001",
+        "upstreamName": "Plateforme Aéroportuaire Centre",
+        "downstreamName": "Plateforme Logistique Rouïba",
+        "upstreamServiceCode": "SVC-DEMO-TRA-01",
+        "downstreamServiceCode": "SVC-DEMO-LOG-01",
+        "typeCode": "GEO_COLOC",
+        "typeNameFr": "Proximité & corridor",
+        "nature": "GEOGRAPHIC",
+        "intensity": 0.4,
+        "threshold": 0.4,
+        "temporalLagMin": 120,
+        "autonomyHours": 12,
+        "substitutability": 0.6,
+        "transferFunction": "LINEAR",
+        "confidence": "INFERRED_MODEL",
+        "rationale": "Proximité corridor Dar El Beïda / Rouïba pour le fret urgent.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            3.218,
+            36.694
+          ],
+          [
+            3.262,
+            36.726
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "dependency",
+        "upstreamCode": "DEMO-09-PRC-001",
+        "downstreamCode": "DEMO-16-ADM-001",
+        "upstreamName": "Centre Coordination Secours",
+        "downstreamName": "Centre Gestion Territoriale",
+        "upstreamServiceCode": "SVC-DEMO-PRC-01",
+        "downstreamServiceCode": "SVC-DEMO-ADM-01",
+        "typeCode": "LOG_ORG",
+        "typeNameFr": "Coordination crise",
+        "nature": "FUNCTIONAL_ORG",
+        "intensity": 0.42,
+        "threshold": 0.4,
+        "temporalLagMin": 30,
+        "autonomyHours": 12,
+        "substitutability": 0.5,
+        "transferFunction": "LINEAR",
+        "confidence": "EXPERT_NORMATIVE",
+        "rationale": "Remontée situationnelle pour activation des plans territoriaux.",
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            2.828,
+            36.472
+          ],
+          [
+            3.042,
+            36.774
+          ]
+        ]
+      }
+    }
+  ]
+}

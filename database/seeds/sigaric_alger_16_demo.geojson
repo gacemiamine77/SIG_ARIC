@@ -1,0 +1,248 @@
+{
+  "type": "FeatureCollection",
+  "name": "SIG-ARIC Demo — Alger (16)",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "infrastructure",
+        "code": "DEMO-16-ENE-001",
+        "name": "Poste Source Est 220/60 kV",
+        "sectorCode": "ENE",
+        "wilayaCode": "16",
+        "communeCode": "1644",
+        "communeName": "Rouïba",
+        "categoryName": "Postes de transformation",
+        "typeName": "Poste source HT/MT",
+        "ownerName": "Opérateur Énergie Démo",
+        "classification": "N2_SENSITIVE",
+        "currentState": "OPERATIONAL",
+        "commissioningYear": 2012,
+        "autonomyHours": 6,
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              3.28,
+              36.731
+            ],
+            [
+              3.29,
+              36.731
+            ],
+            [
+              3.29,
+              36.739
+            ],
+            [
+              3.28,
+              36.739
+            ],
+            [
+              3.28,
+              36.731
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "infrastructure",
+        "code": "DEMO-16-SAN-001",
+        "name": "CHU Référent Pilote Alger",
+        "sectorCode": "SAN",
+        "wilayaCode": "16",
+        "communeCode": "1601",
+        "communeName": "Alger-Centre",
+        "categoryName": "Centres hospitaliers",
+        "typeName": "Centre hospitalier universitaire",
+        "ownerName": "Direction Santé Démo",
+        "classification": "N1_RESTRICTED",
+        "currentState": "OPERATIONAL",
+        "commissioningYear": 2008,
+        "autonomyHours": 12,
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3.058,
+          36.764
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "infrastructure",
+        "code": "DEMO-16-TEL-001",
+        "name": "Datacenter Régional Centre",
+        "sectorCode": "TEL",
+        "wilayaCode": "16",
+        "communeCode": "1631",
+        "communeName": "Dar El Beïda",
+        "categoryName": "Datacenters & nœuds fibre",
+        "typeName": "Centre de données critique",
+        "ownerName": "Opérateur Télécoms Démo",
+        "classification": "N2_SENSITIVE",
+        "currentState": "OPERATIONAL",
+        "commissioningYear": 2021,
+        "autonomyHours": 18,
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3.204,
+          36.712
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "infrastructure",
+        "code": "DEMO-16-TRA-001",
+        "name": "Plateforme Aéroportuaire Centre",
+        "sectorCode": "TRA",
+        "wilayaCode": "16",
+        "communeCode": "1631",
+        "communeName": "Dar El Beïda",
+        "categoryName": "Hubs & axes stratégiques",
+        "typeName": "Hub aéroportuaire",
+        "ownerName": "Opérateur Transport Démo",
+        "classification": "N2_SENSITIVE",
+        "currentState": "OPERATIONAL",
+        "commissioningYear": 2019,
+        "autonomyHours": 24,
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3.218,
+          36.694
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "infrastructure",
+        "code": "DEMO-16-FIN-001",
+        "name": "Plateforme Paiement Centre",
+        "sectorCode": "FIN",
+        "wilayaCode": "16",
+        "communeCode": "1620",
+        "communeName": "El Harrach",
+        "categoryName": "Infrastructures de paiement",
+        "typeName": "Commutateur interbancaire",
+        "ownerName": "Opérateur Télécoms Démo",
+        "classification": "N3_CRITICAL",
+        "currentState": "OPERATIONAL",
+        "commissioningYear": 2022,
+        "autonomyHours": 4,
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3.135,
+          36.721
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "infrastructure",
+        "code": "DEMO-16-LOG-001",
+        "name": "Plateforme Logistique Rouïba",
+        "sectorCode": "LOG",
+        "wilayaCode": "16",
+        "communeCode": "1644",
+        "communeName": "Rouïba",
+        "categoryName": "Plateformes logistiques",
+        "typeName": "Entrepôt stratégique",
+        "ownerName": "Opérateur Logistique Démo",
+        "classification": "N1_RESTRICTED",
+        "currentState": "OPERATIONAL",
+        "commissioningYear": 2017,
+        "autonomyHours": 10,
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3.262,
+          36.726
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "infrastructure",
+        "code": "DEMO-16-IND-001",
+        "name": "Zone Industrielle Agro-Centre",
+        "sectorCode": "IND",
+        "wilayaCode": "16",
+        "communeCode": "1644",
+        "communeName": "Rouïba",
+        "categoryName": "Zones industrielles",
+        "typeName": "Unité agroalimentaire",
+        "ownerName": "Groupement Industriel Démo",
+        "classification": "N0_PUBLIC",
+        "currentState": "OPERATIONAL",
+        "commissioningYear": 2005,
+        "autonomyHours": 2,
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3.308,
+          36.722
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "infrastructure",
+        "code": "DEMO-16-ADM-001",
+        "name": "Centre Gestion Territoriale",
+        "sectorCode": "ADM",
+        "wilayaCode": "16",
+        "communeCode": "1601",
+        "communeName": "Alger-Centre",
+        "categoryName": "Services publics essentiels",
+        "typeName": "Siège coordination wilaya",
+        "ownerName": "Administration Pilote Démo",
+        "classification": "N1_RESTRICTED",
+        "currentState": "OPERATIONAL",
+        "commissioningYear": 2002,
+        "autonomyHours": 14,
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3.042,
+          36.774
+        ]
+      }
+    }
+  ]
+}

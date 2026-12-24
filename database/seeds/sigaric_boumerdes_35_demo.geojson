@@ -1,0 +1,113 @@
+{
+  "type": "FeatureCollection",
+  "name": "SIG-ARIC Demo — Boumerdès (35)",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "infrastructure",
+        "code": "DEMO-35-HYD-001",
+        "name": "Station Détente Gaz Est",
+        "sectorCode": "HYD",
+        "wilayaCode": "35",
+        "communeCode": "3501",
+        "communeName": "Boumerdès",
+        "categoryName": "Transport & stations gaz",
+        "typeName": "Station de détente gaz",
+        "ownerName": "Opérateur Énergie Démo",
+        "classification": "N2_SENSITIVE",
+        "currentState": "OPERATIONAL",
+        "commissioningYear": 2015,
+        "autonomyHours": 6,
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3.475,
+          36.752
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "infrastructure",
+        "code": "DEMO-35-EAU-001",
+        "name": "Station Dessalement Littoral",
+        "sectorCode": "EAU",
+        "wilayaCode": "35",
+        "communeCode": "3510",
+        "communeName": "Corso",
+        "categoryName": "Dessalement & traitement",
+        "typeName": "Station de dessalement",
+        "ownerName": "Opérateur Eau Démo",
+        "classification": "N2_SENSITIVE",
+        "currentState": "OPERATIONAL",
+        "commissioningYear": 2016,
+        "autonomyHours": 4,
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              3.411,
+              36.77
+            ],
+            [
+              3.425,
+              36.77
+            ],
+            [
+              3.425,
+              36.778
+            ],
+            [
+              3.411,
+              36.778
+            ],
+            [
+              3.411,
+              36.77
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featureType": "infrastructure",
+        "code": "DEMO-35-TEL-002",
+        "name": "Nœud Fibre Secours Boumerdès",
+        "sectorCode": "TEL",
+        "wilayaCode": "35",
+        "communeCode": "3501",
+        "communeName": "Boumerdès",
+        "categoryName": "Datacenters & nœuds fibre",
+        "typeName": "Nœud optique",
+        "ownerName": "Opérateur Télécoms Démo",
+        "classification": "N2_SENSITIVE",
+        "currentState": "OPERATIONAL",
+        "commissioningYear": 2020,
+        "autonomyHours": 12,
+        "isSynthetic": true
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          3.452,
+          36.742
+        ]
+      }
+    }
+  ]
+}
