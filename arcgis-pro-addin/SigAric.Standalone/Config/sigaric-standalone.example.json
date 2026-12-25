@@ -1,0 +1,12 @@
+{
+  "databaseUrl": "",
+  "host": "",
+  "port": 5432,
+  "database": "neondb",
+  "username": "",
+  "sslMode": "require",
+  "rejectUnauthorized": true,
+  "adminUsername": "admin",
+  "dataIsReal": false,
+  "note": "Ne stockez aucun mot de passe en clair dans ce fichier. Saisissez vos identifiants directement dans l'onglet Connexion de l'add-in (protégés localement par Windows DPAPI)."
+}

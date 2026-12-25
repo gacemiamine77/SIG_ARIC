@@ -1,0 +1,183 @@
+<ArcGIS defaultAssembly="SigAric.Standalone.dll"
+        defaultNamespace="SigAric.Standalone"
+        xmlns="http://schemas.esri.com/DADF/Registry"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://schemas.esri.com/DADF/Registry file:///C:/Program%20Files/ArcGIS/Pro/bin/ArcGIS.Desktop.Framework.xsd">
+  <AddInInfo id="{D49E31B8-72A4-4C6F-9B0E-5F1A2C3D4E90}" version="2.0.0" desktopVersion="3.2">
+    <Name>SIG-ARIC Direct (Autonome)</Name>
+    <Description>Add-in ArcGIS Pro 100 % autonome : accès direct PostgreSQL/PostGIS (Neon ou local) avec rôle administrateur, inventaire complet, dessin interactif de toutes les dépendances, traçage, simulation de cascade, diagrammes natifs Q(t) et 8 dimensions, gouvernance, réinitialisation sélective et rapports HTML/Markdown/GeoJSON.</Description>
+    <Author>SIG-ARIC</Author>
+    <Company>SIG-ARIC</Company>
+    <Date>2026-12-25</Date>
+    <Subject>Framework, Geodatabase, Resilience, Standalone</Subject>
+  </AddInInfo>
+
+  <modules>
+    <insertModule id="SigAricStandalone_Module" className="SigAricStandaloneModule" autoLoad="false" caption="SIG-ARIC Direct">
+      <tabs>
+        <tab id="SigAricStandalone_Tab" caption="SIG-ARIC Direct">
+          <group refID="SigAricStandalone_Group_Db" />
+          <group refID="SigAricStandalone_Group_Network" />
+          <group refID="SigAricStandalone_Group_Simulation" />
+          <group refID="SigAricStandalone_Group_Reports" />
+        </tab>
+      </tabs>
+
+      <groups>
+        <group id="SigAricStandalone_Group_Db" caption="Base PostgreSQL &amp; Panneau" appearsOnAddInTab="false">
+          <button refID="SigAricStandalone_Btn_ShowDockPane" size="large" />
+          <button refID="SigAricStandalone_Btn_RefreshDb" size="middle" />
+          <button refID="SigAricStandalone_Btn_ClearMap" size="middle" />
+        </group>
+
+        <group id="SigAricStandalone_Group_Network" caption="Carte &amp; Dépendances" appearsOnAddInTab="false">
+          <button refID="SigAricStandalone_Btn_DrawAll" size="large" />
+          <tool refID="SigAricStandalone_Tool_DrawDep" size="large" />
+          <tool refID="SigAricStandalone_Tool_Identify" size="large" />
+          <button refID="SigAricStandalone_Btn_TraceUp" size="middle" />
+          <button refID="SigAricStandalone_Btn_TraceDown" size="middle" />
+        </group>
+
+        <group id="SigAricStandalone_Group_Simulation" caption="Simulation &amp; Diagrammes" appearsOnAddInTab="false">
+          <button refID="SigAricStandalone_Btn_Simulate" size="large" />
+          <button refID="SigAricStandalone_Btn_OpenCharts" size="large" />
+        </group>
+
+        <group id="SigAricStandalone_Group_Reports" caption="Rapports &amp; Exports" appearsOnAddInTab="false">
+          <button refID="SigAricStandalone_Btn_ExportHtml" size="large" />
+          <button refID="SigAricStandalone_Btn_ExportMd" size="middle" />
+          <button refID="SigAricStandalone_Btn_ExportGeoJson" size="middle" />
+        </group>
+      </groups>
+
+      <dockPanes>
+        <dockPane id="SigAricStandalone_DockPane"
+                  caption="SIG-ARIC Direct — Administration &amp; Résilience"
+                  className="UI.StandaloneDockPaneViewModel"
+                  dock="group"
+                  dockWith="esri_core_projectDockPane">
+          <content className="UI.StandaloneDockPaneView" />
+        </dockPane>
+      </dockPanes>
+
+      <controls>
+        <button id="SigAricStandalone_Btn_ShowDockPane"
+                caption="Panneau Complet"
+                className="Buttons.ShowStandaloneDockPaneButton"
+                loadOnClick="true"
+                smallImage="Images/ShowDockPane16.png"
+                largeImage="Images/ShowDockPane32.png">
+          <tooltip heading="Ouvrir SIG-ARIC Direct">Ouvre le tableau de bord autonome : connexion PostgreSQL/PostGIS, inventaire CRUD, dépendances, simulation, diagrammes, gouvernance, utilisateurs et rapports.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_RefreshDb"
+                caption="Actualiser BDD"
+                className="Buttons.RefreshDatabaseButton"
+                loadOnClick="true"
+                smallImage="Images/CheckHealth16.png"
+                largeImage="Images/CheckHealth32.png">
+          <tooltip heading="Recharger depuis PostgreSQL">Synchronise immédiatement secteurs, wilayas, communes, infrastructures, services, dépendances, utilisateurs et audit.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_ClearMap"
+                caption="Effacer calques"
+                className="Buttons.ClearStandaloneOverlaysButton"
+                loadOnClick="true"
+                smallImage="Images/ClearOverlays16.png"
+                largeImage="Images/ClearOverlays32.png">
+          <tooltip heading="Effacer les graphiques">Supprime tous les calques graphiques projetés sur la carte active par SIG-ARIC Direct.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_DrawAll"
+                caption="Dessiner tout"
+                className="Buttons.DrawAllNetworkButton"
+                loadOnClick="true"
+                smallImage="Images/DrawNetwork16.png"
+                largeImage="Images/DrawNetwork32.png">
+          <tooltip heading="Dessiner limites, actifs et dépendances">Projette sur la carte active les limites administratives, toutes les infrastructures colorées par secteur et tous les liens d’interdépendance avec flèches directionnelles.</tooltip>
+        </button>
+
+        <tool id="SigAricStandalone_Tool_DrawDep"
+              caption="Créer lien"
+              className="Tools.DrawDependencyMapTool"
+              loadOnClick="true"
+              smallImage="Images/TraceDownstream16.png"
+              largeImage="Images/TraceDownstream32.png">
+          <tooltip heading="Dessiner une dépendance sur la carte">Cliquez sur l’infrastructure AMONT puis sur l’infrastructure AVAL pour créer directement le lien dans PostgreSQL.</tooltip>
+        </tool>
+
+        <tool id="SigAricStandalone_Tool_Identify"
+              caption="Identifier"
+              className="Tools.StandaloneIdentifyTool"
+              loadOnClick="true"
+              smallImage="Images/Identify16.png"
+              largeImage="Images/Identify32.png">
+          <tooltip heading="Identifier un actif ou lien">Cliquez sur un point ou une ligne SIG-ARIC Direct pour consulter sa fiche détaillée.</tooltip>
+        </tool>
+
+        <button id="SigAricStandalone_Btn_TraceUp"
+                caption="Tracer amont"
+                className="Buttons.StandaloneTraceUpButton"
+                loadOnClick="true"
+                smallImage="Images/TraceUpstream16.png"
+                largeImage="Images/TraceUpstream32.png">
+          <tooltip heading="Traçage amont">Surligne tous les fournisseurs dont dépend le service sélectionné.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_TraceDown"
+                caption="Tracer aval"
+                className="Buttons.StandaloneTraceDownButton"
+                loadOnClick="true"
+                smallImage="Images/TraceDownstream16.png"
+                largeImage="Images/TraceDownstream32.png">
+          <tooltip heading="Traçage aval">Surligne la chaîne d’impacts en aval du service sélectionné (avec détection de cycles).</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_Simulate"
+                caption="Simuler"
+                className="Buttons.StandaloneSimulateButton"
+                loadOnClick="true"
+                smallImage="Images/SimulateSelected16.png"
+                largeImage="Images/SimulateSelected32.png">
+          <tooltip heading="Exécuter une simulation en cascade">Lance le moteur déterministe SIG-ARIC (24–168 h) sur le service sélectionné et projette la cascade sur la carte.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_OpenCharts"
+                caption="Diagrammes"
+                className="Buttons.OpenChartsWindowButton"
+                loadOnClick="true"
+                smallImage="Images/LoadLayers16.png"
+                largeImage="Images/LoadLayers32.png">
+          <tooltip heading="Ouvrir la fenêtre des diagrammes">Affiche en grand format la courbe Q(t), les 8 dimensions de résilience (الصمود), l’impact sectoriel et la matrice de couplage.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_ExportHtml"
+                caption="Rapport HTML"
+                className="Buttons.ExportHtmlReportButton"
+                loadOnClick="true"
+                smallImage="Images/ExportReport16.png"
+                largeImage="Images/ExportReport32.png">
+          <tooltip heading="Générer le rapport complet imprimable">Exporte un rapport complet autonome HTML/SVG (imprimable en PDF) avec KPIs, graphiques, inventaire, dépendances et recommandations.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_ExportMd"
+                caption="Rapport .md"
+                className="Buttons.ExportMarkdownReportButton"
+                loadOnClick="true"
+                smallImage="Images/ValidateSelected16.png"
+                largeImage="Images/ValidateSelected32.png">
+          <tooltip heading="Exporter le rapport Markdown">Exporte la synthèse décisionnelle au format Markdown filigrané.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_ExportGeoJson"
+                caption="Export GeoJSON"
+                className="Buttons.ExportGeoJsonButton"
+                loadOnClick="true"
+                smallImage="Images/OpenWeb16.png"
+                largeImage="Images/OpenWeb32.png">
+          <tooltip heading="Exporter infrastructures &amp; dépendances">Enregistre un fichier GeoJSON complet (Points + LineStrings) compatible SIG-ARIC et QGIS/ArcGIS.</tooltip>
+        </button>
+      </controls>
+    </insertModule>
+  </modules>
+</ArcGIS>

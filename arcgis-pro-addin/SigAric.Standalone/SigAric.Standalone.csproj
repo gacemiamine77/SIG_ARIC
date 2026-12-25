@@ -1,0 +1,82 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWPF>true</UseWPF>
+    <OutputType>Library</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SigAric.Standalone</RootNamespace>
+    <AssemblyName>SigAric.Standalone</AssemblyName>
+    <Platforms>x64</Platforms>
+    <PackageType>Addin</PackageType>
+    <PackageAction>BuildDefault</PackageAction>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <ArcGISProInstallationPath Condition="'$(ArcGISProInstallationPath)' == ''">C:\Program Files\ArcGIS\Pro</ArcGISProInstallationPath>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <_EsriTargetsPath Condition="Exists('$(ArcGISProInstallationPath)\bin\Esri.ProApp.SDK.Desktop.targets')">$(ArcGISProInstallationPath)\bin\Esri.ProApp.SDK.Desktop.targets</_EsriTargetsPath>
+    <_EsriTargetsPath Condition="'$(_EsriTargetsPath)' == '' AND Exists('$(MSBuildExtensionsPath)\Esri\ArcGISPro\Esri.ProApp.SDK.Desktop.targets')">$(MSBuildExtensionsPath)\Esri\ArcGISPro\Esri.ProApp.SDK.Desktop.targets</_EsriTargetsPath>
+    <_EsriTargetsPath Condition="'$(_EsriTargetsPath)' == '' AND Exists('$(MSBuildExtensionsPath)\ProApp\SDK\Esri.ProApp.SDK.Desktop.targets')">$(MSBuildExtensionsPath)\ProApp\SDK\Esri.ProApp.SDK.Desktop.targets</_EsriTargetsPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql" Version="8.0.5" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AddInContent Include="Config.daml" />
+    <AddInContent Include="Images\*.png" />
+    <AddInContent Include="Config\sigaric-standalone.example.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </AddInContent>
+  </ItemGroup>
+
+  <!-- Références ArcGIS Pro 3.x SDK -->
+  <ItemGroup>
+    <Reference Include="ArcGIS.Desktop.Framework">
+      <HintPath>$(ArcGISProInstallationPath)\bin\ArcGIS.Desktop.Framework.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="ArcGIS.Core">
+      <HintPath>$(ArcGISProInstallationPath)\bin\ArcGIS.Core.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="ArcGIS.Desktop.Core">
+      <HintPath>$(ArcGISProInstallationPath)\bin\Extensions\Core\ArcGIS.Desktop.Core.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="ArcGIS.Desktop.Mapping">
+      <HintPath>$(ArcGISProInstallationPath)\bin\Extensions\Mapping\ArcGIS.Desktop.Mapping.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="ArcGIS.Desktop.Extensions">
+      <HintPath>$(ArcGISProInstallationPath)\bin\Extensions\DesktopExtensions\ArcGIS.Desktop.Extensions.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Import Project="$(_EsriTargetsPath)" Condition="'$(_EsriTargetsPath)' != ''" />
+
+  <!-- Repli automatique MSBuild : produit SigAric.Standalone.esriAddinX même sans targets Esri -->
+  <Target Name="PackageSigAricStandaloneAddInX" AfterTargets="Build">
+    <PropertyGroup>
+      <_AddInStageDir>$(IntermediateOutputPath)addin_stage\</_AddInStageDir>
+      <_AddInOutputFile>$(TargetDir)$(AssemblyName).esriAddinX</_AddInOutputFile>
+    </PropertyGroup>
+    <ItemGroup Condition="!Exists('$(_AddInOutputFile)')">
+      <_AddInBinaries Include="$(TargetDir)*.dll;$(TargetDir)*.pdb;$(TargetDir)*.deps.json" Exclude="$(TargetDir)ArcGIS.*.dll" />
+      <_AddInImages Include="$(ProjectDir)Images\*.png" />
+    </ItemGroup>
+    <RemoveDir Directories="$(_AddInStageDir)" Condition="!Exists('$(_AddInOutputFile)')" />
+    <MakeDir Directories="$(_AddInStageDir)Install\Config;$(_AddInStageDir)Images" Condition="!Exists('$(_AddInOutputFile)')" />
+    <Copy SourceFiles="$(ProjectDir)Config.daml" DestinationFiles="$(_AddInStageDir)Config.daml" Condition="!Exists('$(_AddInOutputFile)')" />
+    <Copy SourceFiles="@(_AddInImages)" DestinationFolder="$(_AddInStageDir)Images\" Condition="!Exists('$(_AddInOutputFile)') AND '@(_AddInImages)' != ''" />
+    <Copy SourceFiles="@(_AddInBinaries)" DestinationFolder="$(_AddInStageDir)Install\" Condition="!Exists('$(_AddInOutputFile)')" />
+    <Copy SourceFiles="$(ProjectDir)Config\sigaric-standalone.example.json" DestinationFiles="$(_AddInStageDir)Install\Config\sigaric-standalone.example.json" Condition="!Exists('$(_AddInOutputFile)') AND Exists('$(ProjectDir)Config\sigaric-standalone.example.json')" />
+    <ZipDirectory SourceDirectory="$(_AddInStageDir)" DestinationFile="$(_AddInOutputFile)" Overwrite="true" Condition="!Exists('$(_AddInOutputFile)')" />
+    <Message Importance="high" Text="SIG-ARIC Standalone Add-in généré : $(_AddInOutputFile)" Condition="Exists('$(_AddInOutputFile)')" />
+  </Target>
+</Project>
