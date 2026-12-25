@@ -16,7 +16,9 @@ export type PerturbationType =
   | 'SERVICE_UNAVAILABILITY'
   | 'TRANSPORT_DISRUPTION'
   | 'TELECOM_DISRUPTION'
-  | 'MULTIPLE_FAILURE';
+  | 'MULTIPLE_FAILURE'
+  | 'ENEMY_SABOTAGE'
+  | 'SECOND_STRIKE';
 export type ConsequenceCertainty = 'CERTAIN' | 'ESTIMATED' | 'HYPOTHETICAL';
 export type RoleCode = 'ADMIN_SEC' | 'ANALYST_GIS' | 'MODELER' | 'DECISION' | 'AUDITOR';
 
@@ -252,6 +254,45 @@ export interface CriticalBreachFlag {
   reason: string;
 }
 
+export type InterventionAgency =
+  | 'DGPC'
+  | 'GENDARMERIE'
+  | 'ADE'
+  | 'SONELGAZ'
+  | 'POLICE'
+  | 'SAMU'
+  | 'ANP';
+
+export type InterventionStatus = 'STANDBY' | 'EN_ROUTE' | 'DEPLOYED' | 'COMPLETED';
+
+export interface CrisisInterventionInput {
+  id: string;
+  agency: InterventionAgency;
+  targetInfraId: string;
+  targetServiceId?: string;
+  arrivalMin: number;
+  status: InterventionStatus;
+  protectsAgainstSecondStrike?: boolean;
+  roleNote?: string;
+  // Optional per-unit configurable overrides (fallback to agency defaults)
+  restorationSpeedup?: number;
+  autonomyBonusHours?: number;
+  sabotageMitigation?: number;
+  secondStrikeMitigation?: number;
+  perimeterRadiusM?: number;
+}
+
+export interface InterventionEffectSummary {
+  activeAgencies: number;
+  deployedCount: number;
+  sabotageMitigated: boolean;
+  secondStrikeDetected: boolean;
+  secondStrikeMitigatedByAnp: boolean;
+  restorationGainPct: number;
+  autonomyBonusHours: number;
+  notes: string[];
+}
+
 export interface SimulationEventInput {
   targetServiceId: string;
   perturbationType: PerturbationType;
@@ -259,6 +300,7 @@ export interface SimulationEventInput {
   durationMin: number;
   degradationRatio: number;
   restorationDelayMin: number;
+  isSecondStrike?: boolean;
 }
 
 export interface SimulationRequest {
@@ -272,6 +314,10 @@ export interface SimulationRequest {
   reinforcedSubstitutionBoost?: number;
   weights?: ResilienceWeights;
   compareReinforced?: boolean;
+  interventions?: CrisisInterventionInput[];
+  secondStrikeEnabled?: boolean;
+  secondStrikeOffsetHours?: number;
+  secondStrikeDegradation?: number;
 }
 
 export interface AffectedServiceResult {
@@ -343,6 +389,7 @@ export interface SimulationRunOutput {
   affectedServices: AffectedServiceResult[];
   cascadingEffects: CascadingEffectStep[];
   timeProfile: TimeProfilePoint[];
+  interventionSummary?: InterventionEffectSummary;
 }
 
 export interface SimulationApiResponse {

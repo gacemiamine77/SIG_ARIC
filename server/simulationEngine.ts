@@ -6,15 +6,19 @@ import type {
   ConsequenceCertainty,
   CouplingMatrixData,
   CriticalBreachFlag,
+  CrisisInterventionInput,
+  InterventionEffectSummary,
   NetworkNodeMetric,
   ResilienceDimensions,
   ResilienceWeights,
   ServiceDependency,
   ServiceRecord,
+  SimulationEventInput,
   SimulationRequest,
   SimulationRunOutput,
   TimeProfilePoint,
 } from '../src/shared/types';
+import { INTERVENTION_AGENCIES, resolveInterventionParams } from '../src/shared/interventions';
 import { DEFAULT_RESILIENCE_WEIGHTS, SECTORS } from './pilotData';
 
 function clamp01(v: number): number {
@@ -187,10 +191,112 @@ export function runDeterministicSimulation(
     altsByPrimary.get(a.primaryServiceId)?.push(a);
   }
 
-  // Remaining autonomy buffer (minutes) per dependency edge
+  // Active crisis interventions (DGPC, Gendarmerie, ADE, Sonelgaz, Police, SAMU, ANP)
+  const rawInterventions: CrisisInterventionInput[] = req.interventions ?? [];
+  const activeInterventions = rawInterventions.filter(
+    (iv) => iv.status === 'DEPLOYED' || iv.status === 'EN_ROUTE' || iv.status === 'COMPLETED',
+  );
+  const deployedCount = activeInterventions.filter((iv) => iv.status === 'DEPLOYED' || iv.status === 'COMPLETED').length;
+
+  // Build effective events (auto-append 2nd military strike if toggled)
+  const effectiveEvents: SimulationEventInput[] = [...req.events];
+  if (req.secondStrikeEnabled && !effectiveEvents.some((e) => e.isSecondStrike || e.perturbationType === 'SECOND_STRIKE')) {
+    const baseTargets = [...new Set(req.events.map((e) => e.targetServiceId))].slice(0, 2);
+    const offsetMin = Math.max(60, Math.round((req.secondStrikeOffsetHours ?? 14) * 60));
+    const deg2 = clamp01(req.secondStrikeDegradation ?? 0.9);
+    for (const targetServiceId of baseTargets) {
+      effectiveEvents.push({
+        targetServiceId,
+        perturbationType: 'SECOND_STRIKE',
+        startOffsetMin: offsetMin,
+        durationMin: 480,
+        degradationRatio: deg2,
+        restorationDelayMin: 360,
+        isSecondStrike: true,
+      });
+    }
+  }
+
+  // Helper: a unit enters action once elapsedMin reaches its configured arrivalMin (COMPLETED is active from t=0)
+  const isInterventionActiveAt = (iv: CrisisInterventionInput, elapsedMin: number): boolean => {
+    if (iv.status === 'STANDBY') return false;
+    if (iv.status === 'COMPLETED') return true;
+    return elapsedMin >= Math.max(0, iv.arrivalMin || 0);
+  };
+
+  // Compute time-dependent boosts for a service using each unit's custom parameters
+  const computeBoostsAt = (s: ServiceRecord, elapsedMin: number) => {
+    const arrived = activeInterventions.filter((iv) => isInterventionActiveAt(iv, elapsedMin));
+    const direct = arrived.filter(
+      (iv) => iv.targetInfraId === s.infrastructureId || iv.targetServiceId === s.id,
+    );
+    const sectorSupport = arrived.filter(
+      (iv) =>
+        !direct.includes(iv) &&
+        INTERVENTION_AGENCIES[iv.agency].preferredSectors.includes(s.sectorCode),
+    );
+    const anyAnpActive = arrived.some(
+      (iv) => iv.agency === 'ANP' && iv.protectsAgainstSecondStrike !== false,
+    );
+
+    let speedup = 0;
+    let sabMit = 0;
+    let strike2Mit = 0;
+
+    for (const iv of direct) {
+      const p = resolveInterventionParams(iv);
+      speedup += p.restorationSpeedup;
+      sabMit += p.sabotageMitigation;
+      if (iv.agency === 'ANP' && iv.protectsAgainstSecondStrike !== false) {
+        strike2Mit = Math.max(strike2Mit, p.secondStrikeMitigation);
+      } else {
+        strike2Mit += p.secondStrikeMitigation * 0.5;
+      }
+    }
+    for (const iv of sectorSupport) {
+      const p = resolveInterventionParams(iv);
+      speedup += p.restorationSpeedup * 0.25;
+      if (iv.agency === 'ANP' && iv.protectsAgainstSecondStrike !== false) {
+        strike2Mit = Math.max(strike2Mit, Math.min(0.45, p.secondStrikeMitigation * 0.45));
+      }
+    }
+    if (anyAnpActive && strike2Mit < 0.35) {
+      strike2Mit = Math.max(strike2Mit, 0.35);
+    }
+
+    return {
+      speedup: Math.min(0.7, speedup),
+      sabMit: Math.min(0.65, sabMit),
+      strike2Mit: Math.min(0.85, strike2Mit),
+      anyAnpActive,
+    };
+  };
+
+  // Summary trackers across full horizon
+  let totalAutoBonusHours = 0;
+  let maxSpeedupPct = 0;
+  let sabotageMitigated = false;
+  let secondStrikeDetected = effectiveEvents.some((e) => e.isSecondStrike || e.perturbationType === 'SECOND_STRIKE');
+  let secondStrikeMitigatedByAnp = false;
+  let maxArrivedWithinHorizon = 0;
+
+  // Remaining autonomy buffer (minutes) per dependency edge — base reserve only; unit bonuses inject at arrivalMin
   const edgeBuffers = new Map<string, number>();
   for (const d of deps) {
     edgeBuffers.set(d.id, req.enableBackups ? d.autonomyHours * 60 * backupMult : 0);
+  }
+  const injectedBufferUnits = new Set<string>();
+  const serviceAddedBonusHours = new Map<string, number>();
+
+  // Precompute max speedup & bonus summary across units arriving within horizon
+  const horizonMin = totalSteps * stepMin;
+  const delayedUnits = activeInterventions.filter((iv) => iv.status !== 'COMPLETED' && (iv.arrivalMin || 0) > 0);
+  const earliestArrivalMin = activeInterventions.length
+    ? Math.min(...activeInterventions.map((iv) => (iv.status === 'COMPLETED' ? 0 : Math.max(0, iv.arrivalMin || 0))))
+    : 0;
+  for (const s of services) {
+    const endBoost = computeBoostsAt(s, horizonMin);
+    maxSpeedupPct = Math.max(maxSpeedupPct, Math.round(endBoost.speedup * 100));
   }
 
   // History of Q(t) per service to support temporal lags
@@ -223,21 +329,66 @@ export function runDeterministicSimulation(
     const elapsedMin = step * stepMin;
     const currentQ: Record<string, number> = {};
 
+    // 0. Inject autonomy bonuses of units newly arrived at this timestep
+    const arrivedNow = activeInterventions.filter((iv) => isInterventionActiveAt(iv, elapsedMin));
+    if (arrivedNow.length > maxArrivedWithinHorizon) maxArrivedWithinHorizon = arrivedNow.length;
+    for (const iv of arrivedNow) {
+      const p = resolveInterventionParams(iv);
+      if (p.autonomyBonusHours <= 0) continue;
+      for (const s of services) {
+        const isDirect = iv.targetInfraId === s.infrastructureId || iv.targetServiceId === s.id;
+        const isSector =
+          !isDirect && INTERVENTION_AGENCIES[iv.agency].preferredSectors.includes(s.sectorCode);
+        if (!isDirect && !isSector) continue;
+        const key = `${iv.id}:${s.id}`;
+        if (injectedBufferUnits.has(key)) continue;
+        injectedBufferUnits.add(key);
+        const addedH = p.autonomyBonusHours * (isDirect ? 1 : 0.35);
+        const addedMin = addedH * 60;
+        const nextTotalH = (serviceAddedBonusHours.get(s.id) ?? 0) + addedH;
+        serviceAddedBonusHours.set(s.id, nextTotalH);
+        totalAutoBonusHours = Math.max(totalAutoBonusHours, Math.round(nextTotalH * 10) / 10);
+        for (const d of incomingDeps.get(s.id) ?? []) {
+          edgeBuffers.set(d.id, (edgeBuffers.get(d.id) ?? 0) + addedMin);
+        }
+      }
+    }
+
     // 1. Direct event capacity K_i(t)
     const directCap: Record<string, number> = {};
     for (const s of services) {
+      const boost = computeBoostsAt(s, elapsedMin);
       let cap = 1;
-      for (const ev of req.events) {
+      for (const ev of effectiveEvents) {
         if (ev.targetServiceId !== s.id) continue;
-        const endMin = ev.startOffsetMin + ev.durationMin;
-        const restoredEnd = endMin + ev.restorationDelayMin;
+        const speedup = boost.speedup;
+        const effDuration = Math.max(stepMin, Math.round(ev.durationMin * (1 - speedup * 0.45)));
+        const effRestore = Math.max(0, Math.round(ev.restorationDelayMin * (1 - speedup)));
+        const endMin = ev.startOffsetMin + effDuration;
+        const restoredEnd = endMin + effRestore;
+        let effDeg = clamp01(ev.degradationRatio);
+
+        if (ev.perturbationType === 'ENEMY_SABOTAGE') {
+          if (boost.sabMit > 0) {
+            effDeg = effDeg * (1 - boost.sabMit);
+            sabotageMitigated = true;
+          }
+        }
+        if (ev.isSecondStrike || ev.perturbationType === 'SECOND_STRIKE') {
+          secondStrikeDetected = true;
+          if (boost.strike2Mit > 0) {
+            effDeg = effDeg * (1 - boost.strike2Mit);
+            if (boost.anyAnpActive) secondStrikeMitigatedByAnp = true;
+          }
+        }
+
         if (elapsedMin >= ev.startOffsetMin && elapsedMin < endMin) {
-          cap = Math.min(cap, 1 - clamp01(ev.degradationRatio));
+          cap = Math.min(cap, 1 - clamp01(effDeg));
           depthMap.set(s.id, 0);
           impactCertainty.set(s.id, 'CERTAIN');
-        } else if (elapsedMin >= endMin && elapsedMin < restoredEnd && ev.restorationDelayMin > 0) {
-          const progress = (elapsedMin - endMin) / ev.restorationDelayMin;
-          const degNow = ev.degradationRatio * (1 - progress);
+        } else if (elapsedMin >= endMin && elapsedMin < restoredEnd && effRestore > 0) {
+          const progress = (elapsedMin - endMin) / effRestore;
+          const degNow = effDeg * (1 - progress);
           cap = Math.min(cap, 1 - clamp01(degNow));
         }
       }
@@ -531,5 +682,33 @@ export function runDeterministicSimulation(
     affectedServices: affectedServices.sort((a, b) => a.minPerformance - b.minPerformance),
     cascadingEffects,
     timeProfile,
+    interventionSummary:
+      activeInterventions.length > 0 || secondStrikeDetected
+        ? ({
+            activeAgencies: new Set(activeInterventions.map((iv) => iv.agency)).size,
+            deployedCount,
+            sabotageMitigated,
+            secondStrikeDetected,
+            secondStrikeMitigatedByAnp,
+            restorationGainPct: maxSpeedupPct,
+            autonomyBonusHours: totalAutoBonusHours,
+            notes: [
+              ...(activeInterventions.length > 0
+                ? [
+                    `${maxArrivedWithinHorizon}/${activeInterventions.length} unité(s) active(s) sur l’horizon — gain restauration max ${maxSpeedupPct}%`,
+                  ]
+                : ['Aucune force déployée']),
+              ...(delayedUnits.length > 0
+                ? [`Délai d’arrivée appliqué (${delayedUnits.length} unité(s), première action dès t = ${earliestArrivalMin} min)`]
+                : []),
+              ...(sabotageMitigated ? ['Impact du sabotage ennemi réduit par le dispositif de sécurité'] : []),
+              ...(secondStrikeDetected
+                ? secondStrikeMitigatedByAnp
+                  ? ['2e frappe militaire ennemie interceptée / fortement atténuée par l’ANP']
+                  : ['2e frappe militaire ennemie non protégée à temps par l’ANP']
+                : []),
+            ],
+          } satisfies InterventionEffectSummary)
+        : undefined,
   };
 }

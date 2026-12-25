@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Crosshair, Map as MapIcon, MapPin, Pencil, Play, Upload, Waves } from 'lucide-react';
+import { AlertTriangle, Crosshair, Map as MapIcon, MapPin, Pencil, Play, ShieldAlert, ShieldCheck, Upload, Waves } from 'lucide-react';
 import { useUi } from '../i18n/UiContext';
+import { CrisisInterventionsPanel } from './CrisisInterventionsPanel';
+import { createIntervention } from '../shared/interventions';
 import {
   computeConvexHullMultiPolygon,
   createCircleMultiPolygon,
@@ -10,6 +12,7 @@ import {
 import type {
   Commune,
   ConsequenceCertainty,
+  CrisisInterventionInput,
   HazardZone,
   InfrastructureRecord,
   MultiPolygonCoords,
@@ -52,6 +55,8 @@ const PRESETS: Array<{
   type: PerturbationType;
   deg: number;
   hours: number;
+  secondStrike?: boolean;
+  deployFullResponse?: boolean;
 }> = [
   {
     mode: 'single',
@@ -98,6 +103,19 @@ const PRESETS: Array<{
     deg: 0.8,
     hours: 24,
   },
+  {
+    mode: 'single',
+    labelFr: 'Sabotage ennemi + riposte ANP',
+    labelAr: 'عمل تخريبي معادٍ + استجابة شاملة',
+    scenarioNameFr: 'Acte de sabotage ennemi — re-protection 2e frappe (ANP)',
+    scenarioNameAr: 'عمل تخريبي معادٍ — إعادة حماية ضد ضربة ثانية (الجيش)',
+    sectorCodes: ['ENE', 'EAU'],
+    type: 'ENEMY_SABOTAGE',
+    deg: 0.9,
+    hours: 30,
+    secondStrike: true,
+    deployFullResponse: true,
+  },
 ];
 
 export function SimulationView({
@@ -113,6 +131,8 @@ export function SimulationView({
   onHazardZoneChange,
   onViewOnMap,
   onDrawZoneOnMap,
+  interventions,
+  onInterventionsChange,
 }: {
   services: ServiceRecord[];
   infrastructures: InfrastructureRecord[];
@@ -126,6 +146,8 @@ export function SimulationView({
   onHazardZoneChange: (zone: HazardZone | null) => void;
   onViewOnMap: () => void;
   onDrawZoneOnMap: () => void;
+  interventions: CrisisInterventionInput[];
+  onInterventionsChange: (next: CrisisInterventionInput[]) => void;
 }) {
   const { lang, wilayaName } = useUi();
   const ar = lang === 'ar';
@@ -147,6 +169,9 @@ export function SimulationView({
   const [enableBackups, setEnableBackups] = useState(true);
   const [enableSubstitutions, setEnableSubstitutions] = useState(true);
   const [compareReinforced, setCompareReinforced] = useState(true);
+  const [secondStrikeEnabled, setSecondStrikeEnabled] = useState(false);
+  const [secondStrikeOffsetHours, setSecondStrikeOffsetHours] = useState(14);
+  const [secondStrikeDegradation, setSecondStrikeDegradation] = useState(0.9);
 
   // Natural disaster / full zone failure state
   const [zoneKind, setZoneKind] = useState<'wilaya' | 'commune' | 'radius' | 'polygon'>(
@@ -371,6 +396,10 @@ export function SimulationView({
       enableBackups,
       enableSubstitutions,
       compareReinforced,
+      interventions,
+      secondStrikeEnabled,
+      secondStrikeOffsetHours,
+      secondStrikeDegradation,
     });
   };
 
@@ -380,7 +409,9 @@ export function SimulationView({
     setPerturbationType(p.type);
     setDegradationRatio(p.deg);
     setDurationHours(p.hours);
+    setSecondStrikeEnabled(Boolean(p.secondStrike));
 
+    let primaryInfraId = infrastructures[0]?.id ?? '';
     if (p.mode === 'zone') {
       setZoneKind(p.zoneKind ?? 'wilaya');
       if (p.radiusKm) setRadiusKm(p.radiusKm);
@@ -398,6 +429,24 @@ export function SimulationView({
         : undefined;
       setTargetServiceId(first?.id ?? '');
       setExtraTargetId(second?.id ?? '');
+      primaryInfraId = first?.infrastructureId ?? primaryInfraId;
+    }
+
+    if (p.deployFullResponse && primaryInfraId) {
+      const resolveSvc = (infraId: string) =>
+        services.find((s) => s.infrastructureId === infraId)?.id;
+      const healthId = infrastructures.find((i) => i.sectorCode === 'SAN')?.id ?? primaryInfraId;
+      const waterId = infrastructures.find((i) => i.sectorCode === 'EAU')?.id ?? primaryInfraId;
+      const energyId = infrastructures.find((i) => i.sectorCode === 'ENE')?.id ?? primaryInfraId;
+      onInterventionsChange([
+        createIntervention('ANP', primaryInfraId, resolveSvc(primaryInfraId)),
+        createIntervention('DGPC', primaryInfraId, resolveSvc(primaryInfraId)),
+        createIntervention('GENDARMERIE', primaryInfraId, resolveSvc(primaryInfraId)),
+        createIntervention('POLICE', primaryInfraId, resolveSvc(primaryInfraId)),
+        createIntervention('SONELGAZ', energyId, resolveSvc(energyId)),
+        createIntervention('ADE', waterId, resolveSvc(waterId)),
+        createIntervention('SAMU', healthId, resolveSvc(healthId)),
+      ]);
     }
   };
 
@@ -476,6 +525,8 @@ export function SimulationView({
               onChange={(e) => setPerturbationType(e.target.value as PerturbationType)}
               className="mt-1 w-full border border-slate-200 rounded px-2.5 py-1.5 text-xs bg-white text-slate-900"
             >
+              <option value="ENEMY_SABOTAGE">{ar ? 'عمل تخريبي معادٍ (Acte de sabotage ennemi)' : 'Acte de sabotage ennemi'}</option>
+              <option value="SECOND_STRIKE">{ar ? 'ضربة عسكرية معادية ثانية (2e frappe)' : 'Deuxième frappe militaire ennemie'}</option>
               <option value="EARTHQUAKE">{ar ? 'زلزال (Séisme)' : 'Séisme (tremblement de terre)'}</option>
               <option value="FLOOD">{ar ? 'فيضان (Inondation)' : 'Inondation / crue majeure'}</option>
               <option value="EXTREME_WEATHER">{ar ? 'حدث مناخي متطرف' : 'Événement climatique extrême'}</option>
@@ -829,6 +880,59 @@ export function SimulationView({
             </label>
           </div>
 
+          <div className={`rounded-md border p-3 space-y-2.5 text-xs ${secondStrikeEnabled ? 'bg-red-50/70 border-red-200' : 'bg-slate-50 border-slate-200'}`}>
+            <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-900">
+              <input
+                type="checkbox"
+                checked={secondStrikeEnabled}
+                onChange={(e) => setSecondStrikeEnabled(e.target.checked)}
+                className="accent-red-700"
+              />
+              <ShieldAlert className={`w-3.5 h-3.5 shrink-0 ${secondStrikeEnabled ? 'text-red-700' : 'text-slate-500'}`} />
+              <span>
+                {ar
+                  ? 'محاكاة ضربة عسكرية معادية ثانية'
+                  : 'Simuler une 2e frappe militaire ennemie'}
+              </span>
+            </label>
+            {secondStrikeEnabled && (
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <label className="text-[11px] text-slate-700">
+                  {ar ? 'التأخير (ساعات)' : 'Délai (t + h)'}
+                  <input
+                    type="number"
+                    min={1}
+                    max={horizonHours}
+                    value={secondStrikeOffsetHours}
+                    onChange={(e) => setSecondStrikeOffsetHours(Math.max(1, Number(e.target.value) || 1))}
+                    className="mt-0.5 w-full border border-red-200 rounded px-2 py-1 text-xs bg-white font-mono-tab"
+                  />
+                </label>
+                <label className="text-[11px] text-slate-700">
+                  {ar ? 'شدة الضربة (%)' : 'Intensité (%)'}
+                  <input
+                    type="number"
+                    min={10}
+                    max={100}
+                    step={5}
+                    value={Math.round(secondStrikeDegradation * 100)}
+                    onChange={(e) =>
+                      setSecondStrikeDegradation(
+                        Math.max(0.1, Math.min(1, (Number(e.target.value) || 90) / 100)),
+                      )
+                    }
+                    className="mt-0.5 w-full border border-red-200 rounded px-2 py-1 text-xs bg-white font-mono-tab"
+                  />
+                </label>
+                <p className="col-span-2 text-[10.5px] text-slate-600 leading-snug">
+                  {ar
+                    ? 'انشر الجيش الوطني الشعبي (ANP) مع تفعيل «إعادة حماية ضد ضربة ثانية» للتخفيف من أثرها أو اعتراضها.'
+                    : 'Déployez l’ANP avec « Re-protection 2e frappe » pour atténuer ou intercepter cette seconde frappe.'}
+                </p>
+              </div>
+            )}
+          </div>
+
           <button
             type="submit"
             disabled={running || (simMode === 'zone' ? zoneTargets.length === 0 : !targetServiceId)}
@@ -847,6 +951,46 @@ export function SimulationView({
 
         {/* Results pane */}
         <div className="lg:col-span-8 space-y-5">
+          {base && (base.interventionSummary || perturbationType === 'ENEMY_SABOTAGE' || perturbationType === 'SECOND_STRIKE' || secondStrikeEnabled) && (
+            <div
+              className={`rounded-lg border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
+                base.interventionSummary?.secondStrikeDetected && !base.interventionSummary?.secondStrikeMitigatedByAnp
+                  ? 'bg-red-50 border-red-200 text-red-900'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              }`}
+            >
+              <div className="space-y-0.5">
+                <div className="font-semibold flex items-center gap-1.5">
+                  {base.interventionSummary?.secondStrikeMitigatedByAnp ? (
+                    <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                  ) : (
+                    <ShieldAlert className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>
+                    {base.interventionSummary
+                      ? ar
+                        ? `أثر الاستجابة: ${base.interventionSummary.deployedCount} وحدة منتشرة · تسريع التعافي +${base.interventionSummary.restorationGainPct}% · استقلالية +${base.interventionSummary.autonomyBonusHours} سا`
+                        : `Impact riposte : ${base.interventionSummary.deployedCount} unité(s) déployée(s) · gain rétablissement +${base.interventionSummary.restorationGainPct}% · autonomie +${base.interventionSummary.autonomyBonusHours} h`
+                      : ar
+                        ? 'سيناريو تخريب أو ضربة ثانية نشط — راجع الخريطة لعرض التغطية الميدانية.'
+                        : 'Scénario sabotage / 2e frappe actif — visualisez le dispositif sur la carte.'}
+                  </span>
+                </div>
+                {base.interventionSummary && base.interventionSummary.notes.length > 0 && (
+                  <p className="text-[11px] opacity-90">{base.interventionSummary.notes.join(' · ')}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onViewOnMap}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 font-medium whitespace-nowrap"
+              >
+                <MapIcon className="w-3.5 h-3.5 text-[#1E40AF]" />
+                {ar ? 'عرض السيناريو على الخريطة' : 'Voir le scénario sur la carte'}
+              </button>
+            </div>
+          )}
+
           {!base ? (
             <div className="bg-white border border-slate-200 rounded-lg p-10 text-center text-sm text-slate-500">
               {ar
@@ -1008,6 +1152,21 @@ export function SimulationView({
           )}
         </div>
       </div>
+
+      {/* Crisis Interventions & Scenario Change Panel */}
+      <CrisisInterventionsPanel
+        infrastructures={infrastructures}
+        services={services}
+        defaultTargetInfraId={
+          services.find((s) => s.id === targetServiceId)?.infrastructureId ??
+          infrastructures[0]?.id ??
+          ''
+        }
+        interventions={interventions}
+        onChange={onInterventionsChange}
+        summary={base?.interventionSummary}
+        isArabic={ar}
+      />
     </div>
   );
 }

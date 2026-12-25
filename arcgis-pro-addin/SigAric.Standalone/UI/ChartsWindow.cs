@@ -46,7 +46,7 @@ public sealed class ChartsWindow : Window
         stack.Children.Add(row1);
 
         var row2 = new UniformGrid { Columns = 2 };
-        row2.Children.Add(WrapCard(StandaloneLocalization.T("lbl_sector"), ResilienceCharts.BuildSectorImpactChart(run, 510, 230)));
+        row2.Children.Add(WrapCard(StandaloneLocalization.T("lbl_sector_perf"), ResilienceCharts.BuildSectorImpactChart(run, 510, 230)));
         row2.Children.Add(WrapCard(StandaloneLocalization.T("lbl_matrix"), ResilienceCharts.BuildCouplingMatrixChart(metrics?.Matrix)));
         stack.Children.Add(row2);
 

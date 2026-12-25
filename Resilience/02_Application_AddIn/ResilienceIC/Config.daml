@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ResilienceIC : onglet « صمود البنية التحتية » pour ArcGIS Pro.
+  Projet prêt : ResilienceIC.csproj (NuGet Esri.ArcGISPro.Extensions30) + Images.
+  desktopVersion 3.3 = ArcGIS Pro 3.3 à 3.6 (.NET 8). Pour Pro 3.7+ : net10.0-windows,
+  paquet 3.7.0.1901 et desktopVersion 3.7.
+-->
+<ArcGIS defaultAssembly="ResilienceIC.dll" defaultNamespace="ResilienceIC"
+        xmlns="http://schemas.esri.com/DADF/Registry"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://schemas.esri.com/DADF/Registry file:///C:/Program%20Files/ArcGIS/Pro/bin/ArcGIS.Desktop.Framework.xsd">
+
+  <AddInInfo id="{648b989f-7d16-4fb7-8795-3d3f421eb13f}" version="1.0" desktopVersion="3.3">
+    <Name>نظام معلومات جغرافي لتقييم صمود البنية التحتية الحيوية والاستراتيجية</Name>
+    <Description>نظام معلومات جغرافي لتقييم صمود البنية التحتية الحيوية والاستراتيجية (ولاية ورقلة)</Description>
+    <Image>Images\AddinDesktop32.png</Image>
+    <Author>Hichem</Author>
+    <Company></Company>
+    <Date>2026-12-20</Date>
+    <Subject>Framework</Subject>
+  </AddInInfo>
+  <!-- ====================================================== -->
+
+  <modules>
+    <insertModule id="ResilienceIC_Module" className="Module1" autoLoad="false" caption="ResilienceIC">
+
+      <tabs>
+        <tab id="ResilienceIC_Tab" caption="صمود البنية التحتية" keytip="R">
+          <group refID="ResilienceIC_GrpDonnees" />
+          <group refID="ResilienceIC_GrpCalcul" />
+          <group refID="ResilienceIC_GrpAnalyse" />
+          <group refID="ResilienceIC_GrpDecision" />
+          <group refID="ResilienceIC_GrpAffichage" />
+          <group refID="ResilienceIC_GrpAide" />
+        </tab>
+      </tabs>
+
+      <groups>
+        <group id="ResilienceIC_GrpDonnees" caption="البيانات" appearsOnAddInTab="false" keytip="D">
+          <button refID="ResilienceIC_BtnChoisirGdb" size="large" />
+          <button refID="ResilienceIC_BtnPreparer" size="large" />
+          <button refID="ResilienceIC_BtnControle" size="middle" />
+          <button refID="ResilienceIC_BtnAjouterCouches" size="middle" />
+          <tool refID="ResilienceIC_ToolCarte" size="large" />
+          <button refID="ResilienceIC_BtnTracerLiens" size="large" />
+        </group>
+        <group id="ResilienceIC_GrpCalcul" caption="الحساب" appearsOnAddInTab="false" keytip="C">
+          <button refID="ResilienceIC_BtnCalculer" size="large" />
+          <button refID="ResilienceIC_BtnSensibilite" size="large" />
+        </group>
+        <group id="ResilienceIC_GrpAnalyse" caption="التحليل" appearsOnAddInTab="false" keytip="A">
+          <button refID="ResilienceIC_BtnScenario" size="large" />
+          <button refID="ResilienceIC_BtnScenarioAlea" size="large" />
+          <tool refID="ResilienceIC_ToolExplorer" size="large" />
+          <button refID="ResilienceIC_BtnEffacerEclairage" size="middle" />
+          <button refID="ResilienceIC_BtnHotSpot" size="middle" />
+        </group>
+        <group id="ResilienceIC_GrpDecision" caption="القرار" appearsOnAddInTab="false" keytip="Q">
+          <button refID="ResilienceIC_BtnChrono" size="large" />
+          <button refID="ResilienceIC_BtnPriorites" size="large" />
+          <button refID="ResilienceIC_BtnAleaDep" size="middle" />
+          <button refID="ResilienceIC_BtnJahiziya" size="middle" />
+        </group>
+        <group id="ResilienceIC_GrpAffichage" caption="العرض" appearsOnAddInTab="false" keytip="S">
+          <button refID="ResilienceIC_BtnSymPriorite" size="large" />
+          <button refID="ResilienceIC_BtnSymResilience" size="middle" />
+        </group>
+        <group id="ResilienceIC_GrpAide" caption="مساعدة" appearsOnAddInTab="false" keytip="H">
+          <button refID="ResilienceIC_BtnMethodologie" size="large" />
+        </group>
+      </groups>
+
+      <controls>
+        <button id="ResilienceIC_BtnChoisirGdb" caption="اختيار القاعدة" className="ChoisirGdbButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonPurple16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonPurple32.png">
+          <tooltip heading="اختيار القاعدة">حدد Resilience_IC_UTM.gdb لتعبئتها تلقائياً في كل الأدوات.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnPreparer" caption="تهيئة القاعدة" className="PreparerButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue32.png">
+          <tooltip heading="تهيئة القاعدة">إسقاط في UTM 31N وإضافة حقول المؤشرات والمجالات (مرة واحدة).<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnControle" caption="فحص الجودة" className="ControleButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonGreen16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonGreen32.png">
+          <tooltip heading="فحص الجودة">المعرّفات الفارغة والمكررة، نظام الإحداثيات، المجالات الناقصة.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnAjouterCouches" caption="إضافة الطبقات" className="AjouterCouchesButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue32.png">
+          <tooltip heading="إضافة الطبقات">يضيف طبقات المنشآت والشبكات إلى الخريطة النشطة.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnCalculer" caption="حساب المؤشرات" className="CalculerButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonPurple16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonPurple32.png">
+          <tooltip heading="حساب المؤشرات">المؤشرات الآلية، درجة الصمود، درجة الحرجية، الأولوية. أعد التشغيل بعد كل تحديث.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnScenario" caption="سيناريو انقطاع" className="ScenarioButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonRed16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonRed32.png">
+          <tooltip heading="سيناريو انقطاع">حدد منشآت على الخريطة ثم اضغط: يتتبع الانقطاع المتسلسل عبر روابط الاعتمادية.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnScenarioAlea" caption="سيناريو خطر محدد" className="ScenarioAleaButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonRed16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonRed32.png">
+          <tooltip heading="سيناريو خطر محدد">ارسم المنطقة المتأثرة (فيضان، زوبعة رملية...) أو اختر طبقة: المنشآت المصابة مباشرة، ثم الانقطاع المتسلسل، ثم السكان المحرومون من كل خدمة.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnSensibilite" caption="حساسية الأوزان" className="SensibiliteButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue32.png">
+          <tooltip heading="تحليل حساسية الأوزان">يغيّر أوزان المؤشرات عشوائياً مئات المرات ويبيّن هل يبقى ترتيب المنشآت ثابتاً.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnHotSpot" caption="البؤر الساخنة" className="HotSpotButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonRed16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonRed32.png">
+          <tooltip heading="البؤر الساخنة">تحليل Getis-Ord Gi* على درجة الصمود.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnSymPriorite" caption="ترميز الأولوية" className="SymPrioriteButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonOrange16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonOrange32.png">
+          <tooltip heading="ترميز الأولوية">1 أحمر، 2 برتقالي، 3 أصفر، 4 أخضر، على كل طبقات المنشآت في الخريطة.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnSymResilience" caption="ترميز الصمود" className="SymResilienceButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonGreen16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonGreen32.png">
+          <tooltip heading="ترميز الصمود">ضعيف أحمر، متوسط أصفر، مرتفع أخضر (Niveau_Resilience).<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnMethodologie" caption="المنهجية" className="MethodologieButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue32.png">
+          <tooltip heading="المنهجية">يفتح الوثيقة الموحّدة للمنهجية.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnChrono" caption="الجدول الزمني للعطل" className="ChronoButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonRed16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonRed32.png">
+          <tooltip heading="الجدول الزمني للعطل">حدد منشآت على الخريطة ثم اضغط: ساعة بساعة كيف ينهار النظام ثم يعود، مع منحنى الصمود وقصة الانهيار.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnPriorites" caption="أولويات الحماية" className="PrioritesButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonOrange16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonOrange32.png">
+          <tooltip heading="أولويات الحماية">ترتيب المنشآت حسب الخطر أو أثر سقوطها، ونقاط الفشل الوحيدة.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnAleaDep" caption="الخطر × الاعتمادية" className="AleaDepButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonPurple16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonPurple32.png">
+          <tooltip heading="الخطر × الاعتمادية">المنشآت المعرضة للخطر وما يسقط بعدها، والعُقد متعددة القطاعات.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnJahiziya" caption="جاهزية التدخل" className="JahiziyaButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue32.png">
+          <tooltip heading="جاهزية التدخل">تغطية الحماية المدنية لكل بلدية، وأفضل موقع لوحدة جديدة.<disabledText /></tooltip>
+        </button>
+        <button id="ResilienceIC_BtnTracerLiens" caption="رسم وفحص كل الروابط" className="TracerLiensButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonGreen16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonGreen32.png">
+          <tooltip heading="رسم وفحص كل الروابط">يرسم الخطوط من المعرّفين، يستورد من Excel، ويكشف المعرّفات الخاطئة والمكررات والحلقات.<disabledText /></tooltip>
+        </button>
+        <tool id="ResilienceIC_ToolExplorer" caption="وضع الاستكشاف" className="ExplorerTool" loadOnClick="true"
+              condition="esri_mapping_mapPane"
+              smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonRed16.png"
+              largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonRed32.png">
+          <tooltip heading="وضع الاستكشاف">اضغط على أي منشأة: تنتشر موجة نحو كل ما يعتمد عليها، وتومض المنشآت التي تسقط معها. اضغط في مكان فارغ للمسح.<disabledText>افتح خريطة أولاً.</disabledText></tooltip>
+        </tool>
+        <button id="ResilienceIC_BtnEffacerEclairage" caption="مسح الإبراز" className="EffacerEclairageButton" loadOnClick="true"
+                smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue16.png"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonBlue32.png">
+          <tooltip heading="مسح الإبراز">يوقف الوميض ويمسح الرسوم المؤقتة.<disabledText /></tooltip>
+        </button>
+        <tool id="ResilienceIC_ToolCarte" caption="بطاقة المنشأة" className="CarteTool" loadOnClick="true"
+              condition="esri_mapping_mapPane"
+              smallImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonOrange16.png"
+              largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/GenericButtonOrange32.png">
+          <tooltip heading="بطاقة المنشأة">اضغط على منشأة: تظهر بطاقتها (الأولوية، الصمود، الاعتمادية، كل البيانات)، ويمكنك تعديل بيانات الميدان وحفظها مباشرة.<disabledText>افتح خريطة أولاً.</disabledText></tooltip>
+        </tool>
+      </controls>
+      <dockPanes>
+        <dockPane id="ResilienceIC_CartePane" caption="بطاقة المنشأة" className="CarteViewModel" dock="group" dockWith="esri_core_projectDockPane">
+          <content className="CarteView" />
+        </dockPane>
+      </dockPanes>
+
+    </insertModule>
+  </modules>
+</ArcGIS>

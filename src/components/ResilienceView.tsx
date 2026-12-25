@@ -5,12 +5,16 @@ import { useUi } from '../i18n/UiContext';
 import type {
   ContinuityMeasure,
   DecisionRecommendation,
+  InfrastructureRecord,
   ResilienceDimensions,
   ResilienceWeights,
+  ServiceDependency,
+  ServiceRecord,
   SimulationApiResponse,
   SimulationRunOutput,
 } from '../shared/types';
 import { PerformanceCurveChart, ResilienceRadarChart } from './Charts';
+import { ResilienceDecisionSuite } from './ResilienceDecisionSuite';
 
 const DIM_META: Array<{ key: keyof ResilienceDimensions; labelFr: string; labelAr: string; descFr: string; descAr: string }> = [
   { key: 'robustness', labelFr: 'Robustesse', labelAr: 'المتانة', descFr: 'Performance minimale maintenue au pic.', descAr: 'أدنى أداء محفوظ عند ذروة الاضطراب.' },
@@ -153,6 +157,9 @@ export function ResilienceView({
   actor,
   history,
   continuityMeasures,
+  infrastructures,
+  services,
+  dependencies,
   onRefreshAudit,
 }: {
   result: SimulationApiResponse | null;
@@ -160,6 +167,9 @@ export function ResilienceView({
   actor: ActorContext;
   history: SimulationRunOutput[];
   continuityMeasures: ContinuityMeasure[];
+  infrastructures: InfrastructureRecord[];
+  services: ServiceRecord[];
+  dependencies: ServiceDependency[];
   onRefreshAudit: () => void;
 }) {
   const { lang } = useUi();
@@ -249,12 +259,19 @@ export function ResilienceView({
 
   if (!result || !liveMetrics) {
     return (
-      <div className="p-6 max-w-[1380px] mx-auto">
-        <div className="bg-white border border-slate-200 rounded-lg p-10 text-center text-sm text-slate-500">
+      <div className="p-6 max-w-[1380px] mx-auto space-y-6">
+        <div className="bg-white border border-slate-200 rounded-lg p-8 text-center text-sm text-slate-500">
           {ar
             ? 'شغّل محاكاة لحساب الأبعاد الثمانية ومنحنى الصمود الزمني.'
             : 'Exécutez une simulation pour calculer les 8 dimensions et la courbe de résilience temporelle.'}
         </div>
+        <ResilienceDecisionSuite
+          infrastructures={infrastructures}
+          services={services}
+          dependencies={dependencies}
+          run={null}
+          isArabic={ar}
+        />
       </div>
     );
   }
@@ -729,6 +746,15 @@ export function ResilienceView({
           </div>
         )}
       </div>
+
+      {/* ResilienceIC advanced decision-support suite */}
+      <ResilienceDecisionSuite
+        infrastructures={infrastructures}
+        services={services}
+        dependencies={dependencies}
+        run={result.baseline}
+        isArabic={ar}
+      />
     </div>
   );
 }

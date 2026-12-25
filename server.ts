@@ -2446,6 +2446,33 @@ app.post('/api/v1/simulations/run', (req, res) => {
     enableSubstitutions: body.enableSubstitutions !== false,
     weights: body.weights ?? DEFAULT_RESILIENCE_WEIGHTS,
     compareReinforced: Boolean(body.compareReinforced),
+    interventions: Array.isArray(body.interventions)
+      ? body.interventions.slice(0, 50).map((raw) => ({
+          id: String(raw?.id ?? ''),
+          agency: raw.agency,
+          targetInfraId: String(raw?.targetInfraId ?? ''),
+          targetServiceId: raw?.targetServiceId ? String(raw.targetServiceId) : undefined,
+          arrivalMin: Math.max(0, Math.min(10080, Number(raw?.arrivalMin) || 0)),
+          status: (['STANDBY', 'EN_ROUTE', 'DEPLOYED', 'COMPLETED'].includes(String(raw?.status))
+            ? raw.status
+            : 'DEPLOYED'),
+          protectsAgainstSecondStrike: raw?.protectsAgainstSecondStrike !== false,
+          roleNote: typeof raw?.roleNote === 'string' ? raw.roleNote.slice(0, 200) : undefined,
+          restorationSpeedup:
+            raw?.restorationSpeedup !== undefined ? Math.max(0, Math.min(0.7, Number(raw.restorationSpeedup) || 0)) : undefined,
+          autonomyBonusHours:
+            raw?.autonomyBonusHours !== undefined ? Math.max(0, Math.min(48, Number(raw.autonomyBonusHours) || 0)) : undefined,
+          sabotageMitigation:
+            raw?.sabotageMitigation !== undefined ? Math.max(0, Math.min(0.9, Number(raw.sabotageMitigation) || 0)) : undefined,
+          secondStrikeMitigation:
+            raw?.secondStrikeMitigation !== undefined ? Math.max(0, Math.min(0.95, Number(raw.secondStrikeMitigation) || 0)) : undefined,
+          perimeterRadiusM:
+            raw?.perimeterRadiusM !== undefined ? Math.max(100, Math.min(25000, Math.round(Number(raw.perimeterRadiusM) || 700))) : undefined,
+        }))
+      : [],
+    secondStrikeEnabled: Boolean(body.secondStrikeEnabled),
+    secondStrikeOffsetHours: body.secondStrikeOffsetHours ? Math.max(1, Math.min(72, Number(body.secondStrikeOffsetHours))) : undefined,
+    secondStrikeDegradation: body.secondStrikeDegradation !== undefined ? Math.max(0.1, Math.min(1, Number(body.secondStrikeDegradation))) : undefined,
   };
 
   const baseline = runDeterministicSimulation(simReq, services, dependencies, alternatives, 'v1.0.0-pilot-demo');

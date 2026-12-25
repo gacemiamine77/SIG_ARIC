@@ -48,7 +48,10 @@ public partial class StandaloneDockPaneView : UserControl
             {
                 Vm.ChartsRefreshRequested -= RefreshInlineCharts;
                 Vm.ChartsRefreshRequested += RefreshInlineCharts;
+                Vm.LanguageVisualRefreshRequested -= ApplyDataGridHeaders;
+                Vm.LanguageVisualRefreshRequested += ApplyDataGridHeaders;
             }
+            ApplyDataGridHeaders();
             RefreshInlineCharts();
         };
 
@@ -61,7 +64,37 @@ public partial class StandaloneDockPaneView : UserControl
     private void OnToggleLanguageClick(object sender, RoutedEventArgs e)
     {
         SigAricStandaloneModule.Current.ToggleLanguage();
+        ApplyDataGridHeaders();
         RefreshInlineCharts();
+    }
+
+    private void ApplyDataGridHeaders()
+    {
+        static void SetHeaders(DataGrid? grid, params string[] keys)
+        {
+            if (grid is null) return;
+            for (var i = 0; i < Math.Min(grid.Columns.Count, keys.Length); i++)
+            {
+                var k = keys[i];
+                grid.Columns[i].Header = k.StartsWith("LITERAL:", StringComparison.Ordinal)
+                    ? k[8..]
+                    : StandaloneLocalization.T(k);
+            }
+        }
+
+        SetHeaders(GridInfras, "col_code", "col_name", "col_sector", "col_wilaya", "col_state", "col_status");
+        SetHeaders(GridWilayas, "col_code", "col_name_fr", "col_name_ar", "col_region", "LITERAL:EPSG");
+        SetHeaders(GridCommunes, "col_code", "col_wilaya", "col_name_fr", "col_name_ar", "col_pop");
+        SetHeaders(GridDeps, "col_flow", "col_nature", "col_intensity", "col_threshold", "col_autonomy", "col_status");
+        SetHeaders(GridAffected, "col_service", "col_min", "col_threshold", "col_status");
+        SetHeaders(GridRecs, "col_prio", "col_service", "col_action");
+        SetHeaders(GridTimeline, "col_step", "LITERAL:t (m)", "col_depth", "col_up", "col_down", "col_nature", "col_buffer", "col_before", "col_after", "col_explanation");
+        SetHeaders(GridPriorities, "col_rank", "col_code", "col_sector", "col_crit", "col_resi", "col_risk", "col_casc", "col_spof");
+        SetHeaders(GridSensitivity, "col_rank", "col_code", "col_mean_rank", "col_pct_top", "col_stability");
+        SetHeaders(GridClusters, "col_code", "col_sector", "col_risk", "col_casc", "col_cluster");
+        SetHeaders(GridReadiness, "col_commune", "col_wilaya", "col_covered", "col_pct");
+        SetHeaders(GridUsers, "col_user", "col_role", "col_wilaya");
+        SetHeaders(GridAudit, "col_date", "LITERAL:Action", "col_summary");
     }
 
     private static void SelectComboByText(ComboBox combo, string? value, int fallbackIndex = 0)
@@ -185,12 +218,28 @@ public partial class StandaloneDockPaneView : UserControl
             await mod.Repository.ConnectAsync(settings);
             if (ChkSaveDpapi.IsChecked == true) mod.SettingsStore.Save(settings);
             await mod.RefreshFromDatabaseAsync();
-            if (Vm is not null) Vm.StatusMessage = $"Connecté : {mod.Repository.ConnectionSummary}";
+            var tocNote = await TryRefreshTocLayersAsync(mod);
+            if (Vm is not null) Vm.StatusMessage = $"Connecté : {mod.Repository.ConnectionSummary}{tocNote}";
         }
         catch (Exception ex)
         {
             if (Vm is not null) Vm.StatusMessage = $"Échec connexion : {ex.Message}";
             MessageBox.Show(ex.Message, "Connexion PostgreSQL — SIG-ARIC Direct");
+        }
+    }
+
+    private static async Task<string> TryRefreshTocLayersAsync(SigAricStandaloneModule mod)
+    {
+        if (!mod.MapService.HasActiveMap)
+            return " (ouvrez une carte puis cliquez sur « Charger couches (TDM) »).";
+        try
+        {
+            var (b, n, ed) = await mod.MapService.DrawFullNetworkAsync(mod.Snapshot);
+            return $" · Couches TDM chargées : {b} limites, {n} infras, {ed} liens.";
+        }
+        catch
+        {
+            return " (actualisation carte non effectuée).";
         }
     }
 
@@ -210,8 +259,10 @@ public partial class StandaloneDockPaneView : UserControl
     {
         try
         {
-            await SigAricStandaloneModule.Current.RefreshFromDatabaseAsync();
-            if (Vm is not null) Vm.StatusMessage = "Base PostgreSQL rechargée.";
+            var mod = SigAricStandaloneModule.Current;
+            await mod.RefreshFromDatabaseAsync();
+            var tocNote = await TryRefreshTocLayersAsync(mod);
+            if (Vm is not null) Vm.StatusMessage = $"Base PostgreSQL rechargée{tocNote}";
         }
         catch (Exception ex)
         {
@@ -263,6 +314,8 @@ public partial class StandaloneDockPaneView : UserControl
         TxtInfLon.Text = "-0.6330";
         TxtInfLat.Text = "35.6970";
         ExpInfraForm.IsExpanded = true;
+        TxtInfCode.Focus();
+        if (Vm is not null) Vm.StatusMessage = "Saisissez la nouvelle infrastructure puis cliquez sur « Enregistrer l’infrastructure ».";
     }
 
     private async void OnSaveInfraClick(object sender, RoutedEventArgs e)
@@ -307,7 +360,8 @@ public partial class StandaloneDockPaneView : UserControl
             await mod.Repository.UpsertInfrastructureAsync(inf);
             await mod.Repository.AppendAuditLogAsync(mod.CurrentRole, "UPSERT_INFRA", "M3", "inventory.infrastructures", "SUCCESS", $"Enregistrement/MàJ {inf.Code}");
             await mod.RefreshFromDatabaseAsync();
-            if (Vm is not null) Vm.StatusMessage = $"Infrastructure {inf.Code} enregistrée.";
+            var tocNote = await TryRefreshTocLayersAsync(mod);
+            if (Vm is not null) Vm.StatusMessage = $"Infrastructure {inf.Code} enregistrée{tocNote}";
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Référentiel"); }
     }
@@ -338,6 +392,7 @@ public partial class StandaloneDockPaneView : UserControl
             await mod.Repository.DeleteInfrastructureAsync(sel.Code);
             await mod.Repository.AppendAuditLogAsync(mod.CurrentRole, "DELETE_INFRA", "M3", "inventory.infrastructures", "SUCCESS", $"Suppression {sel.Code}");
             await mod.RefreshFromDatabaseAsync();
+            await TryRefreshTocLayersAsync(mod);
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Suppression"); }
     }
@@ -353,7 +408,8 @@ public partial class StandaloneDockPaneView : UserControl
             var (infCount, depCount) = await mod.Repository.ImportGeoJsonAsync(content, isSynthetic: true);
             await mod.Repository.AppendAuditLogAsync(mod.CurrentRole, "IMPORT_GEOJSON", "M3", "spatial", "SUCCESS", $"{infCount} infras, {depCount} liens importés.");
             await mod.RefreshFromDatabaseAsync();
-            if (Vm is not null) Vm.StatusMessage = $"Import terminé : {infCount} infrastructure(s), {depCount} dépendance(s).";
+            var tocNote = await TryRefreshTocLayersAsync(mod);
+            if (Vm is not null) Vm.StatusMessage = $"Import terminé : {infCount} infrastructure(s), {depCount} dépendance(s){tocNote}";
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Import GeoJSON"); }
     }
@@ -480,7 +536,8 @@ public partial class StandaloneDockPaneView : UserControl
             var count = await mod.Repository.ImportBoundariesGeoJsonAsync(level, content);
             await mod.Repository.AppendAuditLogAsync(mod.CurrentRole, $"IMPORT_BOUNDS_{level}", "M2", "territorial.administrative_boundaries", "SUCCESS", $"{count} limite(s) importée(s).");
             await mod.RefreshFromDatabaseAsync();
-            if (Vm is not null) Vm.StatusMessage = $"{count} limite(s) {level} importée(s) dans PostGIS.";
+            var tocNote = await TryRefreshTocLayersAsync(mod);
+            if (Vm is not null) Vm.StatusMessage = $"{count} limite(s) {level} importée(s) dans PostGIS{tocNote}";
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, $"Import limites {level}"); }
     }
@@ -493,9 +550,9 @@ public partial class StandaloneDockPaneView : UserControl
         {
             var mod = SigAricStandaloneModule.Current;
             var (b, n, ed) = await mod.MapService.DrawFullNetworkAsync(mod.Snapshot);
-            if (Vm is not null) Vm.StatusMessage = $"Carte mise à jour : {b} limites, {n} infrastructures, {ed} dépendances avec flèches.";
+            if (Vm is not null) Vm.StatusMessage = $"Table des matières mise à jour (groupe « SIG-ARIC Direct ») : {b} limites, {n} infrastructures, {ed} dépendances avec flèches.";
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Dessin carte"); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Chargement couches TDM"); }
     }
 
     private void OnDepSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -536,6 +593,8 @@ public partial class StandaloneDockPaneView : UserControl
         SelectComboByText(CmbDepStatus, "VALIDATED", 2);
         TxtDepRationale.Text = "";
         ExpDepForm.IsExpanded = true;
+        CmbDepUp.Focus();
+        if (Vm is not null) Vm.StatusMessage = "Choisissez les services AMONT et AVAL puis cliquez sur « Enregistrer la dépendance ».";
     }
 
     private async void OnSaveDepClick(object sender, RoutedEventArgs e)
@@ -585,7 +644,8 @@ public partial class StandaloneDockPaneView : UserControl
 
             _editingDepId = null;
             await mod.RefreshFromDatabaseAsync();
-            await mod.MapService.DrawFullNetworkAsync(mod.Snapshot);
+            var tocNote = await TryRefreshTocLayersAsync(mod);
+            if (Vm is not null) Vm.StatusMessage += tocNote;
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Dépendance"); }
     }
@@ -607,9 +667,11 @@ public partial class StandaloneDockPaneView : UserControl
         if (MessageBox.Show($"Supprimer la dépendance {sel.FlowLabel} ?", "Confirmation", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try
         {
-            await SigAricStandaloneModule.Current.Repository.DeleteDependencyAsync(sel.Id);
+            var mod = SigAricStandaloneModule.Current;
+            await mod.Repository.DeleteDependencyAsync(sel.Id);
             if (_editingDepId == sel.Id) _editingDepId = null;
-            await SigAricStandaloneModule.Current.RefreshFromDatabaseAsync();
+            await mod.RefreshFromDatabaseAsync();
+            await TryRefreshTocLayersAsync(mod);
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Suppression"); }
     }
@@ -788,4 +850,125 @@ public partial class StandaloneDockPaneView : UserControl
     private async void OnExportGeoJsonClick(object sender, RoutedEventArgs e) { if (Vm is not null) await Vm.ExportGeoJsonAsync(); }
     private async void OnExportInfrasJsonClick(object sender, RoutedEventArgs e) { if (Vm is not null) await Vm.ExportInfrastructuresJsonAsync(); }
     private async void OnExportDepsJsonClick(object sender, RoutedEventArgs e) { if (Vm is not null) await Vm.ExportDependenciesJsonAsync(); }
+
+    // ---- Décision avancée (modules ResilienceIC) ----
+
+    private async void OnSymSectorClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var mod = SigAricStandaloneModule.Current;
+            await mod.MapService.ApplySectorSymbologyAsync(mod.Snapshot);
+            if (Vm is not null)
+                Vm.StatusMessage = StandaloneLocalization.IsArabic ? "تم تطبيق ترميز القطاعات." : "Symbologie par secteur appliquée.";
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Symbologie"); }
+    }
+
+    private async void OnSymPriorityClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var mod = SigAricStandaloneModule.Current;
+            var list = ResilienceDecisionEngine.ComputeProtectionPriorities(mod.Snapshot, true, GetComboTag(CmbPrioSort, "RISK"));
+            if (Vm is not null)
+            {
+                Vm.Priorities.Clear();
+                foreach (var it in list) Vm.Priorities.Add(it);
+            }
+            await mod.MapService.ApplyPrioritySymbologyAsync(list);
+            if (Vm is not null)
+                Vm.StatusMessage = StandaloneLocalization.IsArabic ? "تم تطبيق ترميز أولوية الحماية (1 أحمر → 4 أخضر)." : "Symbologie Priorité de protection appliquée (1 Rouge → 4 Vert).";
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Symbologie"); }
+    }
+
+    private async void OnSymResilienceClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var mod = SigAricStandaloneModule.Current;
+            await mod.MapService.ApplyResilienceSymbologyAsync(mod.Snapshot, mod.LastSimulation);
+            if (Vm is not null)
+                Vm.StatusMessage = StandaloneLocalization.IsArabic ? "تم تطبيق ترميز مستوى الصمود." : "Symbologie du niveau de résilience (الصمود) appliquée.";
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Symbologie"); }
+    }
+
+    private void OnRunPrioritiesClick(object sender, RoutedEventArgs e)
+    {
+        if (Vm is null) return;
+        var mod = SigAricStandaloneModule.Current;
+        var list = ResilienceDecisionEngine.ComputeProtectionPriorities(mod.Snapshot, true, GetComboTag(CmbPrioSort, "RISK"));
+        Vm.Priorities.Clear();
+        foreach (var it in list) Vm.Priorities.Add(it);
+        var spofs = list.Count(i => i.IsSpof);
+        Vm.StatusMessage = StandaloneLocalization.IsArabic
+            ? $"الأولويات: {list.Count} منشأة · {spofs} نقطة فشل وحيدة (SPOF)."
+            : $"Priorités calculées : {list.Count} actif(s) · {spofs} SPOF détecté(s).";
+    }
+
+    private void OnRunSensitivityClick(object sender, RoutedEventArgs e)
+    {
+        if (Vm is null) return;
+        var mod = SigAricStandaloneModule.Current;
+        var iter = int.TryParse(TxtSensIter.Text.Trim(), out var n) ? n : 300;
+        var ampPct = double.TryParse(TxtSensAmp.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var a) ? a : 20.0;
+        var res = ResilienceDecisionEngine.RunWeightSensitivity(mod.Snapshot, iter, ampPct / 100.0, 10);
+        Vm.SensitivityItems.Clear();
+        foreach (var it in res.Items) Vm.SensitivityItems.Add(it);
+        Vm.SensitivitySummaryText = StandaloneLocalization.IsArabic
+            ? $"سبيرمان ρ المتوسط: {res.SpearmanMean:F3} · الأدنى: {res.SpearmanMin:F3} ({res.Iterations} تكرار، ±{Math.Round(res.Amplitude * 100)}%)"
+            : $"Spearman ρ moyen : {res.SpearmanMean:F3} · min : {res.SpearmanMin:F3} ({res.Iterations} itér., ±{Math.Round(res.Amplitude * 100)} %)";
+    }
+
+    private void OnRunClustersClick(object sender, RoutedEventArgs e)
+    {
+        if (Vm is null) return;
+        var mod = SigAricStandaloneModule.Current;
+        var minRisk = double.TryParse(TxtClusterRisk.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var r) ? r : 0.45;
+        var radius = double.TryParse(TxtClusterRadius.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var m) ? m : 500;
+        var list = ResilienceDecisionEngine.ComputeHazardDependencyClusters(mod.Snapshot, minRisk, radius, true);
+        Vm.HazardClusters.Clear();
+        foreach (var it in list) Vm.HazardClusters.Add(it);
+        var multi = list.Count(x => x.IsMultiSectorNode);
+        Vm.StatusMessage = StandaloneLocalization.IsArabic
+            ? $"تم رصد {list.Count} منشأة معرّضة منها {multi} عقدة متعددة القطاعات."
+            : $"{list.Count} actif(s) exposé(s) analysé(s) · {multi} nœud(s) multi-secteurs détecté(s).";
+    }
+
+    private async void OnRunRescueClick(object sender, RoutedEventArgs e)
+    {
+        if (Vm is null) return;
+        var mod = SigAricStandaloneModule.Current;
+        var thresh = double.TryParse(TxtRescueThresh.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var t) ? t : 15;
+        var speed = double.TryParse(TxtRescueSpeed.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var s) ? s : 40;
+        var res = ResilienceDecisionEngine.ComputeRescueReadiness(mod.Snapshot, thresh, speed);
+        Vm.CommuneReadiness.Clear();
+        foreach (var c in res.ByCommune) Vm.CommuneReadiness.Add(c);
+
+        if (res.ProposedLon.HasValue && res.ProposedLat.HasValue)
+        {
+            Vm.ReadinessSummaryText = StandaloneLocalization.IsArabic
+                ? $"التغطية الحالية: {res.GlobalCoveragePct:F1}% ({res.CoveredAssets}/{res.TotalAssets}) · الموقع المقترح: ({res.ProposedLat:F4}, {res.ProposedLon:F4}) يضيف +{res.ProposedNewCoveredCount} منشأة ← {res.ProjectedCoveragePct:F1}%"
+                : $"Couverture : {res.GlobalCoveragePct:F1} % ({res.CoveredAssets}/{res.TotalAssets}) · Site optimal : ({res.ProposedLat:F4}, {res.ProposedLon:F4}) +{res.ProposedNewCoveredCount} actif(s) → {res.ProjectedCoveragePct:F1} %";
+            try { await mod.MapService.PlotProposedRescueSiteAsync(res.ProposedLon.Value, res.ProposedLat.Value, res.ProposedNewCoveredCount); } catch { }
+        }
+        else
+        {
+            Vm.ReadinessSummaryText = StandaloneLocalization.IsArabic
+                ? $"التغطية الحالية: {res.GlobalCoveragePct:F1}% ({res.CoveredAssets}/{res.TotalAssets}) — جميع المنشآت مغطاة."
+                : $"Couverture : {res.GlobalCoveragePct:F1} % ({res.CoveredAssets}/{res.TotalAssets}) — tous les actifs sont couverts.";
+        }
+    }
+
+    private void OnAuditLinksClick(object sender, RoutedEventArgs e)
+    {
+        if (Vm is null) return;
+        var rep = ResilienceDecisionEngine.AuditLinks(SigAricStandaloneModule.Current.Snapshot);
+        var cycText = rep.CyclesSummary.Count > 0 ? string.Join(", ", rep.CyclesSummary) : (StandaloneLocalization.IsArabic ? "لا توجد" : "Aucun");
+        Vm.LinkAuditSummaryText = StandaloneLocalization.IsArabic
+            ? $"الروابط: {rep.TotalLinks} · حلقات ذاتية: {rep.SelfLoops} · مكرّرة: {rep.DuplicatePairs} · بديل غير معرّف: {rep.UnknownSubstitutability}\nالدورات (Tarjan): {cycText}"
+            : $"Liens : {rep.TotalLinks} · Boucles : {rep.SelfLoops} · Doublons : {rep.DuplicatePairs} · Subst. inconnue : {rep.UnknownSubstitutability}\nCycles (Tarjan) : {cycText}";
+    }
 }

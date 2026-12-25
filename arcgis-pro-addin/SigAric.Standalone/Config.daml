@@ -3,9 +3,9 @@
         xmlns="http://schemas.esri.com/DADF/Registry"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://schemas.esri.com/DADF/Registry file:///C:/Program%20Files/ArcGIS/Pro/bin/ArcGIS.Desktop.Framework.xsd">
-  <AddInInfo id="{D49E31B8-72A4-4C6F-9B0E-5F1A2C3D4E90}" version="2.0.0" desktopVersion="3.2">
-    <Name>SIG-ARIC Direct (Autonome)</Name>
-    <Description>Add-in ArcGIS Pro 100 % autonome : accès direct PostgreSQL/PostGIS (Neon ou local) avec rôle administrateur, inventaire complet, dessin interactif de toutes les dépendances, traçage, simulation de cascade, diagrammes natifs Q(t) et 8 dimensions, gouvernance, réinitialisation sélective et rapports HTML/Markdown/GeoJSON.</Description>
+  <AddInInfo id="{D49E31B8-72A4-4C6F-9B0E-5F1A2C3D4E90}" version="2.1.0" desktopVersion="3.2">
+    <Name>SIG-ARIC Direct | صمود البنية</Name>
+    <Description>Add-in ArcGIS Pro 100 % autonome (FR / AR) : accès direct PostgreSQL/PostGIS, couches TDM, création d'infrastructures et dépendances, Mode Exploration interactive (وضع الاستكشاف), Symbologie Priorité/الصمود/Secteurs, Priorités SPOF, Sensibilité Monte Carlo (Spearman), Aléa × Dépendance, Couverture secours (الحماية المدنية), Chronologie animée, Radar 8 dimensions et rapports complets.</Description>
     <Author>SIG-ARIC</Author>
     <Company>SIG-ARIC</Company>
     <Date>2026-12-25</Date>
@@ -13,37 +13,52 @@
   </AddInInfo>
 
   <modules>
-    <insertModule id="SigAricStandalone_Module" className="SigAricStandaloneModule" autoLoad="false" caption="SIG-ARIC Direct">
+    <insertModule id="SigAricStandalone_Module" className="SigAricStandaloneModule" autoLoad="false" caption="SIG-ARIC Direct | صمود البنية">
       <tabs>
-        <tab id="SigAricStandalone_Tab" caption="SIG-ARIC Direct">
+        <tab id="SigAricStandalone_Tab" caption="SIG-ARIC Direct | صمود البنية">
           <group refID="SigAricStandalone_Group_Db" />
           <group refID="SigAricStandalone_Group_Network" />
-          <group refID="SigAricStandalone_Group_Simulation" />
+          <group refID="SigAricStandalone_Group_Symbology" />
+          <group refID="SigAricStandalone_Group_Decision" />
           <group refID="SigAricStandalone_Group_Reports" />
         </tab>
       </tabs>
 
       <groups>
-        <group id="SigAricStandalone_Group_Db" caption="Base PostgreSQL &amp; Panneau" appearsOnAddInTab="false">
+        <group id="SigAricStandalone_Group_Db" caption="Base &amp; Langue | القاعدة" appearsOnAddInTab="false">
           <button refID="SigAricStandalone_Btn_ShowDockPane" size="large" />
+          <button refID="SigAricStandalone_Btn_ToggleLang" size="large" />
           <button refID="SigAricStandalone_Btn_RefreshDb" size="middle" />
           <button refID="SigAricStandalone_Btn_ClearMap" size="middle" />
         </group>
 
-        <group id="SigAricStandalone_Group_Network" caption="Carte &amp; Dépendances" appearsOnAddInTab="false">
+        <group id="SigAricStandalone_Group_Network" caption="Carte &amp; Liens | الخريطة" appearsOnAddInTab="false">
           <button refID="SigAricStandalone_Btn_DrawAll" size="large" />
-          <tool refID="SigAricStandalone_Tool_DrawDep" size="large" />
-          <tool refID="SigAricStandalone_Tool_Identify" size="large" />
-          <button refID="SigAricStandalone_Btn_TraceUp" size="middle" />
-          <button refID="SigAricStandalone_Btn_TraceDown" size="middle" />
+          <button refID="SigAricStandalone_Btn_NewInfra" size="middle" />
+          <tool refID="SigAricStandalone_Tool_DrawDep" size="middle" />
+          <tool refID="SigAricStandalone_Tool_Explore" size="large" />
+          <tool refID="SigAricStandalone_Tool_Identify" size="middle" />
+          <button refID="SigAricStandalone_Btn_TraceUp" size="small" />
+          <button refID="SigAricStandalone_Btn_TraceDown" size="small" />
         </group>
 
-        <group id="SigAricStandalone_Group_Simulation" caption="Simulation &amp; Diagrammes" appearsOnAddInTab="false">
+        <group id="SigAricStandalone_Group_Symbology" caption="Symbologie | الترميز" appearsOnAddInTab="false">
+          <button refID="SigAricStandalone_Btn_SymSector" size="middle" />
+          <button refID="SigAricStandalone_Btn_SymPriority" size="middle" />
+          <button refID="SigAricStandalone_Btn_SymResilience" size="middle" />
+        </group>
+
+        <group id="SigAricStandalone_Group_Decision" caption="Simulation &amp; Décision | القرار" appearsOnAddInTab="false">
           <button refID="SigAricStandalone_Btn_Simulate" size="large" />
+          <button refID="SigAricStandalone_Btn_Chronology" size="middle" />
+          <button refID="SigAricStandalone_Btn_Priorities" size="middle" />
+          <button refID="SigAricStandalone_Btn_Sensitivity" size="small" />
+          <button refID="SigAricStandalone_Btn_Clusters" size="small" />
+          <button refID="SigAricStandalone_Btn_Readiness" size="small" />
           <button refID="SigAricStandalone_Btn_OpenCharts" size="large" />
         </group>
 
-        <group id="SigAricStandalone_Group_Reports" caption="Rapports &amp; Exports" appearsOnAddInTab="false">
+        <group id="SigAricStandalone_Group_Reports" caption="Rapports | التقارير" appearsOnAddInTab="false">
           <button refID="SigAricStandalone_Btn_ExportHtml" size="large" />
           <button refID="SigAricStandalone_Btn_ExportMd" size="middle" />
           <button refID="SigAricStandalone_Btn_ExportGeoJson" size="middle" />
@@ -52,7 +67,7 @@
 
       <dockPanes>
         <dockPane id="SigAricStandalone_DockPane"
-                  caption="SIG-ARIC Direct — Administration &amp; Résilience"
+                  caption="SIG-ARIC Direct — الصمود والإدارة"
                   className="UI.StandaloneDockPaneViewModel"
                   dock="group"
                   dockWith="esri_core_projectDockPane">
@@ -62,120 +77,219 @@
 
       <controls>
         <button id="SigAricStandalone_Btn_ShowDockPane"
-                caption="Panneau Complet"
+                caption="Panneau | اللوحة"
                 className="Buttons.ShowStandaloneDockPaneButton"
                 loadOnClick="true"
                 smallImage="Images/ShowDockPane16.png"
                 largeImage="Images/ShowDockPane32.png">
-          <tooltip heading="Ouvrir SIG-ARIC Direct">Ouvre le tableau de bord autonome : connexion PostgreSQL/PostGIS, inventaire CRUD, dépendances, simulation, diagrammes, gouvernance, utilisateurs et rapports.</tooltip>
+          <tooltip heading="Ouvrir SIG-ARIC Direct / فتح اللوحة">Ouvre le panneau complet : connexion PostgreSQL/PostGIS, référentiel, dépendances, simulation, chronologie, décision et rapports.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_ToggleLang"
+                caption="FR | العربية"
+                className="Buttons.ToggleLanguageButton"
+                loadOnClick="true"
+                smallImage="Images/OpenWeb16.png"
+                largeImage="Images/OpenWeb32.png">
+          <tooltip heading="Langue / اللغة">Bascule instantanément tout le panneau (boutons, tableaux, titres, sens RTL) entre Français et العربية (مُخزّن محلياً).</tooltip>
         </button>
 
         <button id="SigAricStandalone_Btn_RefreshDb"
-                caption="Actualiser BDD"
+                caption="Actualiser | تحديث"
                 className="Buttons.RefreshDatabaseButton"
                 loadOnClick="true"
                 smallImage="Images/CheckHealth16.png"
                 largeImage="Images/CheckHealth32.png">
-          <tooltip heading="Recharger depuis PostgreSQL">Synchronise immédiatement secteurs, wilayas, communes, infrastructures, services, dépendances, utilisateurs et audit.</tooltip>
+          <tooltip heading="Recharger depuis PostgreSQL / تحديث القاعدة">Synchronise secteurs, wilayas, communes, infrastructures, services, dépendances, utilisateurs et audit.</tooltip>
         </button>
 
         <button id="SigAricStandalone_Btn_ClearMap"
-                caption="Effacer calques"
+                caption="Effacer | مسح"
                 className="Buttons.ClearStandaloneOverlaysButton"
                 loadOnClick="true"
                 smallImage="Images/ClearOverlays16.png"
                 largeImage="Images/ClearOverlays32.png">
-          <tooltip heading="Effacer les graphiques">Supprime tous les calques graphiques projetés sur la carte active par SIG-ARIC Direct.</tooltip>
+          <tooltip heading="Effacer les graphiques / مسح الرسوم">Supprime tous les calques graphiques d’analyse sur la carte active.</tooltip>
         </button>
 
         <button id="SigAricStandalone_Btn_DrawAll"
-                caption="Dessiner tout"
+                caption="Couches TDM | الطبقات"
                 className="Buttons.DrawAllNetworkButton"
                 loadOnClick="true"
                 smallImage="Images/DrawNetwork16.png"
                 largeImage="Images/DrawNetwork32.png">
-          <tooltip heading="Dessiner limites, actifs et dépendances">Projette sur la carte active les limites administratives, toutes les infrastructures colorées par secteur et tous les liens d’interdépendance avec flèches directionnelles.</tooltip>
+          <tooltip heading="Charger les couches / تحميل الطبقات">Ajoute Wilayas, Communes, Dépendances et Infrastructures avec symbologie dans la Table des matières.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_NewInfra"
+                caption="+ Infra | + منشأة"
+                className="Buttons.NewInfraRibbonButton"
+                loadOnClick="true"
+                smallImage="Images/ShowDockPane16.png"
+                largeImage="Images/ShowDockPane32.png">
+          <tooltip heading="Nouvelle infrastructure / إضافة منشأة">Ouvre directement l’onglet Référentiel / المرجعيات pour saisir et enregistrer une nouvelle infrastructure.</tooltip>
         </button>
 
         <tool id="SigAricStandalone_Tool_DrawDep"
-              caption="Créer lien"
+              caption="Lien | رابط"
               className="Tools.DrawDependencyMapTool"
               loadOnClick="true"
               smallImage="Images/TraceDownstream16.png"
               largeImage="Images/TraceDownstream32.png">
-          <tooltip heading="Dessiner une dépendance sur la carte">Cliquez sur l’infrastructure AMONT puis sur l’infrastructure AVAL pour créer directement le lien dans PostgreSQL.</tooltip>
+          <tooltip heading="Dessiner une dépendance / رسم اعتمادية">Cliquez sur l’infrastructure AMONT puis AVAL pour créer directement le lien dans PostgreSQL.</tooltip>
+        </tool>
+
+        <tool id="SigAricStandalone_Tool_Explore"
+              caption="Explorer | استكشاف"
+              className="Tools.ExploreCascadeTool"
+              loadOnClick="true"
+              smallImage="Images/SimulateSelected16.png"
+              largeImage="Images/SimulateSelected32.png">
+          <tooltip heading="Mode Exploration / وضع الاستكشاف">Cliquez sur une infrastructure : onde animée niveau par niveau vers ses dépendances (rouge = sans substitut, orange = limité, vert = substituable).</tooltip>
         </tool>
 
         <tool id="SigAricStandalone_Tool_Identify"
-              caption="Identifier"
+              caption="Identifier | تعريف"
               className="Tools.StandaloneIdentifyTool"
               loadOnClick="true"
               smallImage="Images/Identify16.png"
               largeImage="Images/Identify32.png">
-          <tooltip heading="Identifier un actif ou lien">Cliquez sur un point ou une ligne SIG-ARIC Direct pour consulter sa fiche détaillée.</tooltip>
+          <tooltip heading="Identifier / تعريف">Cliquez sur un actif ou lien pour consulter sa fiche détaillée.</tooltip>
         </tool>
 
         <button id="SigAricStandalone_Btn_TraceUp"
-                caption="Tracer amont"
+                caption="Amont | منبع"
                 className="Buttons.StandaloneTraceUpButton"
                 loadOnClick="true"
                 smallImage="Images/TraceUpstream16.png"
                 largeImage="Images/TraceUpstream32.png">
-          <tooltip heading="Traçage amont">Surligne tous les fournisseurs dont dépend le service sélectionné.</tooltip>
+          <tooltip heading="Traçage amont / تتبّع المنبع">Surligne les fournisseurs amont.</tooltip>
         </button>
 
         <button id="SigAricStandalone_Btn_TraceDown"
-                caption="Tracer aval"
+                caption="Aval | مصب"
                 className="Buttons.StandaloneTraceDownButton"
                 loadOnClick="true"
                 smallImage="Images/TraceDownstream16.png"
                 largeImage="Images/TraceDownstream32.png">
-          <tooltip heading="Traçage aval">Surligne la chaîne d’impacts en aval du service sélectionné (avec détection de cycles).</tooltip>
+          <tooltip heading="Traçage aval / تتبّع المصب">Surligne la chaîne d’impacts en aval.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_SymSector"
+                caption="Secteurs | قطاعات"
+                className="Buttons.SymSectorButton"
+                loadOnClick="true"
+                smallImage="Images/LoadLayers16.png"
+                largeImage="Images/LoadLayers32.png">
+          <tooltip heading="Symbologie Secteurs / ترميز القطاعات">Applique la symbologie par secteur sur la couche Infrastructures.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_SymPriority"
+                caption="Priorité | أولوية"
+                className="Buttons.SymPriorityButton"
+                loadOnClick="true"
+                smallImage="Images/ValidateSelected16.png"
+                largeImage="Images/ValidateSelected32.png">
+          <tooltip heading="Symbologie Priorité / ترميز الأولوية">Colore les actifs de 1 Critique (Rouge) à 4 Nominal (Vert).</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_SymResilience"
+                caption="الصمود | Résil."
+                className="Buttons.SymResilienceButton"
+                loadOnClick="true"
+                smallImage="Images/CheckHealth16.png"
+                largeImage="Images/CheckHealth32.png">
+          <tooltip heading="Symbologie الصمود / ترميز الصمود">Colore les actifs selon leur niveau de résilience : faible (rouge), moyen (jaune), élevé (vert).</tooltip>
         </button>
 
         <button id="SigAricStandalone_Btn_Simulate"
-                caption="Simuler"
+                caption="Simuler | محاكاة"
                 className="Buttons.StandaloneSimulateButton"
                 loadOnClick="true"
                 smallImage="Images/SimulateSelected16.png"
                 largeImage="Images/SimulateSelected32.png">
-          <tooltip heading="Exécuter une simulation en cascade">Lance le moteur déterministe SIG-ARIC (24–168 h) sur le service sélectionné et projette la cascade sur la carte.</tooltip>
+          <tooltip heading="Simulation en cascade / محاكاة متسلسلة">Lance le moteur déterministe (48 h) et projette la cascade sur la carte.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_Chronology"
+                caption="Chrono. | الزمني"
+                className="Buttons.OpenChronologyTabButton"
+                loadOnClick="true"
+                smallImage="Images/LoadLayers16.png"
+                largeImage="Images/LoadLayers32.png">
+          <tooltip heading="Chronologie &amp; récit / التسلسل والقصة">Ouvre l’onglet Chronologie avec lecture animée et قصة الانهيار.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_Priorities"
+                caption="SPOF | أولويات"
+                className="Buttons.OpenPrioritiesButton"
+                loadOnClick="true"
+                smallImage="Images/ValidateSelected16.png"
+                largeImage="Images/ValidateSelected32.png">
+          <tooltip heading="Priorités de protection &amp; SPOF / أولويات الحماية">Ouvre l’onglet Décision et calcule le classement SPOF.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_Sensitivity"
+                caption="Sensibilité | حساسية"
+                className="Buttons.OpenSensitivityButton"
+                loadOnClick="true"
+                smallImage="Images/CheckHealth16.png"
+                largeImage="Images/CheckHealth32.png">
+          <tooltip heading="Sensibilité Monte Carlo / تحليل الحساسية">Ouvre l’onglet Décision sur l’analyse de sensibilité des poids (Spearman ρ).</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_Clusters"
+                caption="Grappes | عناقيد"
+                className="Buttons.OpenClustersButton"
+                loadOnClick="true"
+                smallImage="Images/DrawNetwork16.png"
+                largeImage="Images/DrawNetwork32.png">
+          <tooltip heading="Aléa × Dépendance / الأخطار والعناقيد">Ouvre l’onglet Décision sur les grappes multi-secteurs.</tooltip>
+        </button>
+
+        <button id="SigAricStandalone_Btn_Readiness"
+                caption="Secours | جاهزية"
+                className="Buttons.OpenReadinessButton"
+                loadOnClick="true"
+                smallImage="Images/Identify16.png"
+                largeImage="Images/Identify32.png">
+          <tooltip heading="Protection civile / جاهزية التدخل">Évalue la couverture des secours et propose le site optimal sur la carte.</tooltip>
         </button>
 
         <button id="SigAricStandalone_Btn_OpenCharts"
-                caption="Diagrammes"
+                caption="Radar | الرادار"
                 className="Buttons.OpenChartsWindowButton"
                 loadOnClick="true"
                 smallImage="Images/LoadLayers16.png"
                 largeImage="Images/LoadLayers32.png">
-          <tooltip heading="Ouvrir la fenêtre des diagrammes">Affiche en grand format la courbe Q(t), les 8 dimensions de résilience (الصمود), l’impact sectoriel et la matrice de couplage.</tooltip>
+          <tooltip heading="Diagrammes &amp; Radar / المخططات والرادار">Ouvre en grand format la courbe Q(t), les 8 dimensions (الصمود) et la matrice intersectorielle.</tooltip>
         </button>
 
         <button id="SigAricStandalone_Btn_ExportHtml"
-                caption="Rapport HTML"
+                caption="HTML | تقرير"
                 className="Buttons.ExportHtmlReportButton"
                 loadOnClick="true"
                 smallImage="Images/ExportReport16.png"
                 largeImage="Images/ExportReport32.png">
-          <tooltip heading="Générer le rapport complet imprimable">Exporte un rapport complet autonome HTML/SVG (imprimable en PDF) avec KPIs, graphiques, inventaire, dépendances et recommandations.</tooltip>
+          <tooltip heading="Rapport complet HTML/PDF / تقرير كامل">Exporte un rapport complet autonome imprimable avec Radar SVG et Q(t).</tooltip>
         </button>
 
         <button id="SigAricStandalone_Btn_ExportMd"
-                caption="Rapport .md"
+                caption="Markdown | .md"
                 className="Buttons.ExportMarkdownReportButton"
                 loadOnClick="true"
                 smallImage="Images/ValidateSelected16.png"
                 largeImage="Images/ValidateSelected32.png">
-          <tooltip heading="Exporter le rapport Markdown">Exporte la synthèse décisionnelle au format Markdown filigrané.</tooltip>
+          <tooltip heading="Rapport Markdown / تقرير نصي">Exporte la synthèse décisionnelle au format .md.</tooltip>
         </button>
 
         <button id="SigAricStandalone_Btn_ExportGeoJson"
-                caption="Export GeoJSON"
+                caption="GeoJSON | خريطة"
                 className="Buttons.ExportGeoJsonButton"
                 loadOnClick="true"
                 smallImage="Images/OpenWeb16.png"
                 largeImage="Images/OpenWeb32.png">
-          <tooltip heading="Exporter infrastructures &amp; dépendances">Enregistre un fichier GeoJSON complet (Points + LineStrings) compatible SIG-ARIC et QGIS/ArcGIS.</tooltip>
+          <tooltip heading="Export GeoJSON / تصدير جغرافي">Exporte infrastructures et dépendances en GeoJSON.</tooltip>
         </button>
       </controls>
     </insertModule>

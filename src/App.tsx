@@ -47,9 +47,11 @@ import type {
   AuditLogEntry,
   ContinuityMeasure,
   ContinuityMeasureStatus,
+  CrisisInterventionInput,
   ExternalWmsLayer,
   HazardZone,
   InfrastructureRecord,
+  PerturbationType,
   SimulationApiResponse,
   SimulationRequest,
   SimulationRunOutput,
@@ -104,6 +106,10 @@ export default function App() {
   const [simError, setSimError] = useState<string | null>(null);
   const [hazardZone, setHazardZone] = useState<HazardZone | null>(null);
   const [drawZoneRequestId, setDrawZoneRequestId] = useState(0);
+  const [interventions, setInterventions] = useState<CrisisInterventionInput[]>([]);
+  const [perturbationTargets, setPerturbationTargets] = useState<
+    Array<{ infraId: string; type: PerturbationType; isSecondStrike?: boolean }>
+  >([]);
 
   const refreshAuthStatus = useCallback(async () => {
     try {
@@ -227,6 +233,30 @@ export default function App() {
     setSimRunning(true);
     setSimError(null);
     try {
+      const svcToInfra = new Map(
+        (reference?.services ?? []).map((s) => [s.id, s.infrastructureId]),
+      );
+      const targets: Array<{ infraId: string; type: PerturbationType; isSecondStrike?: boolean }> = [];
+      for (const ev of req.events) {
+        const infraId = svcToInfra.get(ev.targetServiceId);
+        if (!infraId) continue;
+        targets.push({
+          infraId,
+          type: ev.perturbationType,
+          isSecondStrike: ev.isSecondStrike || ev.perturbationType === 'SECOND_STRIKE',
+        });
+      }
+      if (req.secondStrikeEnabled && req.events.length > 0) {
+        const primaryInfraId = svcToInfra.get(req.events[0].targetServiceId);
+        if (primaryInfraId) {
+          targets.push({
+            infraId: primaryInfraId,
+            type: 'SECOND_STRIKE',
+            isSecondStrike: true,
+          });
+        }
+      }
+      setPerturbationTargets(targets);
       const res = await runSimulation(actor, req);
       setSimResult(res);
       const hist = await fetchSimulationHistory(actor);
@@ -551,6 +581,8 @@ export default function App() {
                   onHazardZoneChange={setHazardZone}
                   drawZoneRequestId={drawZoneRequestId}
                   onSimulateHazardZone={() => setActiveTab('sim')}
+                  interventions={interventions}
+                  perturbationTargets={perturbationTargets}
                 />
               )}
               {activeTab === 'deps' && (
@@ -581,6 +613,8 @@ export default function App() {
                     setDrawZoneRequestId((n) => n + 1);
                     setActiveTab('map');
                   }}
+                  interventions={interventions}
+                  onInterventionsChange={setInterventions}
                 />
               )}
               {activeTab === 'resilience' && (
@@ -590,6 +624,9 @@ export default function App() {
                   actor={actor}
                   history={simHistory}
                   continuityMeasures={continuityMeasures}
+                  infrastructures={infrastructures}
+                  services={reference.services}
+                  dependencies={depsData?.dependencies ?? []}
                   onRefreshAudit={() => loadAudit(actor)}
                 />
               )}

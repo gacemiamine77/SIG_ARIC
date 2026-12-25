@@ -20,6 +20,9 @@
     <Style x:Key="SuccessBtn" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Background" Value="#059669" />
     </Style>
+    <Style x:Key="AmberBtn" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="#D97706" />
+    </Style>
     <Style TargetType="TextBox">
       <Setter Property="Margin" Value="0,2,0,4" />
       <Setter Property="Padding" Value="4,2" />
@@ -47,56 +50,56 @@
       <TextBlock Text="{Binding StatusMessage}" FontSize="10.5" Foreground="#0F172A" TextWrapping="Wrap" />
     </Border>
 
-    <TabControl>
-      <!-- 1. CONNEXION BDD -->
+    <TabControl x:Name="MainTabs" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
+      <!-- 0. CONNEXION BDD -->
       <TabItem Header="{Binding TabConn}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="6">
-            <TextBlock Text="Connexion directe administrateur (Neon.tech ou PostgreSQL local)" FontWeight="SemiBold" Margin="0,0,0,6" />
-            <TextBlock Text="Fichier de connexion ArcGIS (.sde) :" FontSize="11" />
+            <TextBlock Text="{Binding LblConnTitle}" FontWeight="SemiBold" Margin="0,0,0,6" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding LblSdeFile}" FontSize="11" />
             <Grid Margin="0,2,0,6">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
-              <TextBox x:Name="TxtSdePath" Grid.Column="0" IsReadOnly="True" Margin="0,0,4,0" ToolTip="Chemin du fichier .sde PostgreSQL chargé" />
+              <TextBox x:Name="TxtSdePath" Grid.Column="0" IsReadOnly="True" Margin="0,0,4,0" />
               <Button Grid.Column="1" Content="{Binding BtnLoadSde}" Style="{StaticResource SecBtn}" Click="OnLoadSdeClick" Margin="0" />
             </Grid>
 
-            <TextBlock Text="DATABASE_URL (prioritaire si renseignée) :" FontSize="11" />
+            <TextBlock Text="{Binding LblDbUrl}" FontSize="11" />
             <TextBox x:Name="TxtDatabaseUrl" ToolTip="postgresql://user:pass@ep-xxx.aws.neon.tech/neondb?sslmode=require" />
 
-            <TextBlock Text="— ou paramètres séparés —" FontSize="10.5" Foreground="#64748B" Margin="0,4" />
+            <TextBlock Text="{Binding LblOrParams}" FontSize="10.5" Foreground="#64748B" Margin="0,4" />
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="2*" />
                 <ColumnDefinition Width="*" />
               </Grid.ColumnDefinitions>
               <StackPanel Grid.Column="0" Margin="0,0,4,0">
-                <TextBlock Text="Hôte :" FontSize="11" />
+                <TextBlock Text="{Binding LblHost}" FontSize="11" />
                 <TextBox x:Name="TxtHost" />
               </StackPanel>
               <StackPanel Grid.Column="1">
-                <TextBlock Text="Port :" FontSize="11" />
+                <TextBlock Text="{Binding LblPort}" FontSize="11" />
                 <TextBox x:Name="TxtPort" Text="5432" />
               </StackPanel>
             </Grid>
-            <TextBlock Text="Base de données :" FontSize="11" />
+            <TextBlock Text="{Binding LblDatabase}" FontSize="11" />
             <TextBox x:Name="TxtDatabase" Text="neondb" />
-            <TextBlock Text="Utilisateur PostgreSQL :" FontSize="11" />
+            <TextBlock Text="{Binding LblPgUser}" FontSize="11" />
             <TextBox x:Name="TxtPgUser" />
-            <TextBlock Text="Mot de passe PostgreSQL (jamais stocké en clair) :" FontSize="11" />
+            <TextBlock Text="{Binding LblPgPass}" FontSize="11" />
             <PasswordBox x:Name="PwdPgPassword" Margin="0,2,0,4" Padding="4,2" />
 
-            <TextBlock Text="Mode SSL / TLS :" FontSize="11" />
+            <TextBlock Text="{Binding LblSslMode}" FontSize="11" />
             <ComboBox x:Name="CmbSslMode" SelectedIndex="0" Margin="0,2,0,6">
-              <ComboBoxItem Tag="prefer" Content="Automatique (prefer — local et cloud)" />
-              <ComboBoxItem Tag="require" Content="Requis (require — recommandé Neon)" />
-              <ComboBoxItem Tag="verify-full" Content="Strict (verify-full)" />
-              <ComboBoxItem Tag="disable" Content="Désactivé (disable — serveur local uniquement)" />
+              <ComboBoxItem Tag="prefer" Content="prefer (local / cloud)" />
+              <ComboBoxItem Tag="require" Content="require (Neon / TLS)" />
+              <ComboBoxItem Tag="verify-full" Content="verify-full (strict)" />
+              <ComboBoxItem Tag="disable" Content="disable (local)" />
             </ComboBox>
 
-            <CheckBox x:Name="ChkSaveDpapi" Content="Mémoriser localement (chiffré Windows DPAPI)" IsChecked="True" Margin="0,4,0,6" />
+            <CheckBox x:Name="ChkSaveDpapi" Content="{Binding ChkSaveDpapi}" IsChecked="True" Margin="0,4,0,6" />
             <WrapPanel>
               <Button Content="{Binding BtnConnect}" Click="OnConnectClick" />
               <Button Content="{Binding BtnClear}" Style="{StaticResource SecBtn}" Click="OnClearSettingsClick" />
@@ -106,19 +109,20 @@
         </ScrollViewer>
       </TabItem>
 
-      <!-- 2. RÉFÉRENTIEL INFRASTRUCTURES (avec édition complète + filtres) -->
+      <!-- 1. RÉFÉRENTIEL INFRASTRUCTURES -->
       <TabItem Header="{Binding TabInv}">
         <DockPanel Margin="4">
           <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-            <Button Content="Importer GeoJSON" Click="OnImportGeoJsonClick" />
-            <Button Content="Export GeoJSON" Style="{StaticResource SecBtn}" Click="OnExportGeoJsonClick" />
-            <Button Content="JSON Infras" Style="{StaticResource SecBtn}" Click="OnExportInfrasJsonClick" />
-            <Button Content="Valider" Click="OnValidateInfraClick" />
-            <Button Content="Rejeter" Style="{StaticResource SecBtn}" Click="OnRejectInfraClick" />
-            <Button Content="Supprimer" Style="{StaticResource DangerBtn}" Click="OnDeleteInfraClick" />
+            <Button Content="{Binding BtnNewInfra}" Style="{StaticResource SuccessBtn}" FontWeight="Bold" Click="OnNewInfraClick" />
+            <Button Content="{Binding BtnLoadToc}" Click="OnDrawAllNetworkClick" />
+            <Button Content="{Binding BtnImportGeoJson}" Click="OnImportGeoJsonClick" />
+            <Button Content="{Binding BtnExportGeoJson}" Style="{StaticResource SecBtn}" Click="OnExportGeoJsonClick" />
+            <Button Content="{Binding BtnExportInfrasJson}" Style="{StaticResource SecBtn}" Click="OnExportInfrasJsonClick" />
+            <Button Content="{Binding BtnValidate}" Click="OnValidateInfraClick" />
+            <Button Content="{Binding BtnReject}" Style="{StaticResource SecBtn}" Click="OnRejectInfraClick" />
+            <Button Content="{Binding BtnDelete}" Style="{StaticResource DangerBtn}" Click="OnDeleteInfraClick" />
           </WrapPanel>
 
-          <!-- Barre de filtres -->
           <Grid DockPanel.Dock="Top" Margin="0,0,0,4">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="2*" />
@@ -126,50 +130,49 @@
               <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Margin="0,0,3,0">
-              <TextBlock Text="Recherche (code, nom, commune) :" FontSize="9.5" Foreground="#475569" />
+              <TextBlock Text="{Binding LblSearchInfra}" FontSize="9.5" Foreground="#475569" />
               <TextBox x:Name="TxtInfFilterSearch" TextChanged="OnFilterChanged" />
             </StackPanel>
             <StackPanel Grid.Column="1" Margin="0,0,3,0">
-              <TextBlock Text="Secteur :" FontSize="9.5" Foreground="#475569" />
+              <TextBlock Text="{Binding LblSector}" FontSize="9.5" Foreground="#475569" />
               <TextBox x:Name="TxtInfFilterSector" TextChanged="OnFilterChanged" />
             </StackPanel>
             <StackPanel Grid.Column="2">
-              <TextBlock Text="Wilaya :" FontSize="9.5" Foreground="#475569" />
+              <TextBlock Text="{Binding LblWilaya}" FontSize="9.5" Foreground="#475569" />
               <TextBox x:Name="TxtInfFilterWilaya" TextChanged="OnFilterChanged" />
             </StackPanel>
           </Grid>
 
-          <!-- Formulaire complet Ajouter / Modifier -->
-          <Expander DockPanel.Dock="Top" x:Name="ExpInfraForm" Header="Ajouter / Modifier une infrastructure (cliquez une ligne pour éditer)" Margin="0,2,0,6">
-            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+          <Expander DockPanel.Dock="Top" x:Name="ExpInfraForm" IsExpanded="True" Header="{Binding ExpInfraForm}" Margin="0,2,0,6">
+            <ScrollViewer MaxHeight="250" VerticalScrollBarVisibility="Auto">
               <StackPanel Margin="4">
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="2*" /></Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0" Margin="0,0,4,0"><TextBlock Text="Code :" FontSize="10.5" /><TextBox x:Name="TxtInfCode" /></StackPanel>
-                  <StackPanel Grid.Column="1"><TextBlock Text="Nom :" FontSize="10.5" /><TextBox x:Name="TxtInfName" /></StackPanel>
+                  <StackPanel Grid.Column="0" Margin="0,0,4,0"><TextBlock Text="{Binding LblCode}" FontSize="10.5" /><TextBox x:Name="TxtInfCode" /></StackPanel>
+                  <StackPanel Grid.Column="1"><TextBlock Text="{Binding LblName}" FontSize="10.5" /><TextBox x:Name="TxtInfName" /></StackPanel>
                 </Grid>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Secteur :" FontSize="10.5" /><TextBox x:Name="TxtInfSector" Text="ENE" /></StackPanel>
-                  <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="Wilaya :" FontSize="10.5" /><TextBox x:Name="TxtInfWilaya" Text="31" /></StackPanel>
-                  <StackPanel Grid.Column="2"><TextBlock Text="Code Commune :" FontSize="10.5" /><TextBox x:Name="TxtInfCommuneCode" Text="3101" /></StackPanel>
+                  <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblSector}" FontSize="10.5" /><TextBox x:Name="TxtInfSector" Text="ENE" /></StackPanel>
+                  <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="{Binding LblWilaya}" FontSize="10.5" /><TextBox x:Name="TxtInfWilaya" Text="31" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Text="{Binding LblCommuneCode}" FontSize="10.5" /><TextBox x:Name="TxtInfCommuneCode" Text="3101" /></StackPanel>
                 </Grid>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Nom Commune :" FontSize="10.5" /><TextBox x:Name="TxtInfCommuneName" Text="Oran" /></StackPanel>
-                  <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="Catégorie :" FontSize="10.5" /><TextBox x:Name="TxtInfCategory" Text="Actif critique" /></StackPanel>
-                  <StackPanel Grid.Column="2"><TextBlock Text="Type :" FontSize="10.5" /><TextBox x:Name="TxtInfType" Text="Infrastructure" /></StackPanel>
+                  <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblCommuneName}" FontSize="10.5" /><TextBox x:Name="TxtInfCommuneName" Text="Oran" /></StackPanel>
+                  <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="{Binding LblCategory}" FontSize="10.5" /><TextBox x:Name="TxtInfCategory" Text="Actif critique" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Text="{Binding LblType}" FontSize="10.5" /><TextBox x:Name="TxtInfType" Text="Infrastructure" /></StackPanel>
                 </Grid>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Opérateur :" FontSize="10.5" /><TextBox x:Name="TxtInfOwner" Text="Opérateur public" /></StackPanel>
-                  <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="Auton. (h) :" FontSize="10.5" /><TextBox x:Name="TxtInfAutonomy" Text="6" /></StackPanel>
-                  <StackPanel Grid.Column="2"><TextBlock Text="Année m.e.s. :" FontSize="10.5" /><TextBox x:Name="TxtInfYear" Text="2020" /></StackPanel>
+                  <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblOwner}" FontSize="10.5" /><TextBox x:Name="TxtInfOwner" Text="Opérateur public" /></StackPanel>
+                  <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="{Binding LblAutonomy}" FontSize="10.5" /><TextBox x:Name="TxtInfAutonomy" Text="6" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Text="{Binding LblYear}" FontSize="10.5" /><TextBox x:Name="TxtInfYear" Text="2020" /></StackPanel>
                 </Grid>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
                   <StackPanel Grid.Column="0" Margin="0,0,3,0">
-                    <TextBlock Text="Classification :" FontSize="10.5" />
+                    <TextBlock Text="{Binding LblClassif}" FontSize="10.5" />
                     <ComboBox x:Name="CmbInfClass" SelectedIndex="1" Margin="0,2,0,4">
                       <ComboBoxItem Content="N0_PUBLIC" />
                       <ComboBoxItem Content="N1_RESTRICTED" />
@@ -178,7 +181,7 @@
                     </ComboBox>
                   </StackPanel>
                   <StackPanel Grid.Column="1" Margin="0,0,3,0">
-                    <TextBlock Text="État :" FontSize="10.5" />
+                    <TextBlock Text="{Binding LblState}" FontSize="10.5" />
                     <ComboBox x:Name="CmbInfState" SelectedIndex="0" Margin="0,2,0,4">
                       <ComboBoxItem Content="OPERATIONAL" />
                       <ComboBoxItem Content="DEGRADED" />
@@ -189,16 +192,16 @@
                       <ComboBoxItem Content="DECOMMISSIONED" />
                     </ComboBox>
                   </StackPanel>
-                  <StackPanel Grid.Column="2"><TextBlock Text="Perf. (0–1) :" FontSize="10.5" /><TextBox x:Name="TxtInfPerf" Text="1.0" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Text="{Binding LblPerf}" FontSize="10.5" /><TextBox x:Name="TxtInfPerf" Text="1.0" /></StackPanel>
                 </Grid>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Longitude :" FontSize="10.5" /><TextBox x:Name="TxtInfLon" Text="-0.6330" /></StackPanel>
-                  <StackPanel Grid.Column="1"><TextBlock Text="Latitude :" FontSize="10.5" /><TextBox x:Name="TxtInfLat" Text="35.6970" /></StackPanel>
+                  <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblLon}" FontSize="10.5" /><TextBox x:Name="TxtInfLon" Text="-0.6330" /></StackPanel>
+                  <StackPanel Grid.Column="1"><TextBlock Text="{Binding LblLat}" FontSize="10.5" /><TextBox x:Name="TxtInfLat" Text="35.6970" /></StackPanel>
                 </Grid>
                 <WrapPanel>
                   <Button Content="{Binding BtnSaveInfra}" Click="OnSaveInfraClick" />
-                  <Button x:Name="BtnNewInfra" Content="Nouveau / Vider" Style="{StaticResource SecBtn}" Click="OnNewInfraClick" />
+                  <Button x:Name="BtnNewInfra" Content="{Binding BtnNewEmpty}" Style="{StaticResource SecBtn}" Click="OnNewInfraClick" />
                 </WrapPanel>
               </StackPanel>
             </ScrollViewer>
@@ -218,27 +221,27 @@
         </DockPanel>
       </TabItem>
 
-      <!-- 3. TERRITOIRE : WILAYAS, COMMUNES & LIMITES GEOJSON -->
+      <!-- 2. TERRITOIRE -->
       <TabItem Header="{Binding TabTerr}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="6">
             <TextBlock Text="{Binding LblWilayas}" FontWeight="Bold" FontSize="12" Margin="0,0,0,4" />
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Code (1–10 car.) :" FontSize="10" /><TextBox x:Name="TxtWilCode" /></StackPanel>
-              <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="Nom FR :" FontSize="10" /><TextBox x:Name="TxtWilNameFr" /></StackPanel>
-              <StackPanel Grid.Column="2"><TextBlock Text="Nom AR :" FontSize="10" /><TextBox x:Name="TxtWilNameAr" /></StackPanel>
+              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblCode}" FontSize="10" /><TextBox x:Name="TxtWilCode" /></StackPanel>
+              <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="{Binding LblNameFr}" FontSize="10" /><TextBox x:Name="TxtWilNameFr" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Text="{Binding LblNameAr}" FontSize="10" /><TextBox x:Name="TxtWilNameAr" /></StackPanel>
             </Grid>
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Région :" FontSize="10" /><TextBox x:Name="TxtWilRegion" Text="DZ-OUEST" /></StackPanel>
-              <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="EPSG :" FontSize="10" /><TextBox x:Name="TxtWilEpsg" Text="32630" /></StackPanel>
-              <StackPanel Grid.Column="2" Margin="0,0,3,0"><TextBlock Text="Pop. :" FontSize="10" /><TextBox x:Name="TxtWilPop" Text="0" /></StackPanel>
-              <StackPanel Grid.Column="3"><TextBlock Text="Surf. km² :" FontSize="10" /><TextBox x:Name="TxtWilArea" Text="0" /></StackPanel>
+              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblRegion}" FontSize="10" /><TextBox x:Name="TxtWilRegion" Text="DZ-OUEST" /></StackPanel>
+              <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="{Binding LblEpsg}" FontSize="10" /><TextBox x:Name="TxtWilEpsg" Text="32630" /></StackPanel>
+              <StackPanel Grid.Column="2" Margin="0,0,3,0"><TextBlock Text="{Binding LblPop}" FontSize="10" /><TextBox x:Name="TxtWilPop" Text="0" /></StackPanel>
+              <StackPanel Grid.Column="3"><TextBlock Text="{Binding LblArea}" FontSize="10" /><TextBox x:Name="TxtWilArea" Text="0" /></StackPanel>
             </Grid>
             <WrapPanel Margin="0,2,0,4">
-              <Button Content="Enregistrer Wilaya" Click="OnSaveWilayaClick" />
-              <Button Content="Supprimer Wilaya" Style="{StaticResource DangerBtn}" Click="OnDeleteWilayaClick" />
+              <Button Content="{Binding BtnSaveWilaya}" Click="OnSaveWilayaClick" />
+              <Button Content="{Binding BtnDeleteWilaya}" Style="{StaticResource DangerBtn}" Click="OnDeleteWilayaClick" />
               <Button Content="{Binding BtnImportBounds}" Style="{StaticResource SecBtn}" Click="OnImportWilayaBoundsClick" />
             </WrapPanel>
             <DataGrid x:Name="GridWilayas" ItemsSource="{Binding Wilayas}" AutoGenerateColumns="False" IsReadOnly="True"
@@ -255,19 +258,19 @@
             <TextBlock Text="{Binding LblCommunes}" FontWeight="Bold" FontSize="12" Margin="0,4,0,4" />
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Code Commune :" FontSize="10" /><TextBox x:Name="TxtComCode" /></StackPanel>
-              <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="Code Wilaya :" FontSize="10" /><TextBox x:Name="TxtComWilaya" /></StackPanel>
-              <StackPanel Grid.Column="2"><TextBlock Text="Population :" FontSize="10" /><TextBox x:Name="TxtComPop" Text="0" /></StackPanel>
+              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblCommuneCode}" FontSize="10" /><TextBox x:Name="TxtComCode" /></StackPanel>
+              <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="{Binding LblWilaya}" FontSize="10" /><TextBox x:Name="TxtComWilaya" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Text="{Binding LblPop}" FontSize="10" /><TextBox x:Name="TxtComPop" Text="0" /></StackPanel>
             </Grid>
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Nom FR :" FontSize="10" /><TextBox x:Name="TxtComNameFr" /></StackPanel>
-              <StackPanel Grid.Column="1"><TextBlock Text="Nom AR :" FontSize="10" /><TextBox x:Name="TxtComNameAr" /></StackPanel>
+              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblNameFr}" FontSize="10" /><TextBox x:Name="TxtComNameFr" /></StackPanel>
+              <StackPanel Grid.Column="1"><TextBlock Text="{Binding LblNameAr}" FontSize="10" /><TextBox x:Name="TxtComNameAr" /></StackPanel>
             </Grid>
             <WrapPanel Margin="0,2,0,4">
-              <Button Content="Enregistrer Commune" Click="OnSaveCommuneClick" />
-              <Button Content="Supprimer Commune" Style="{StaticResource DangerBtn}" Click="OnDeleteCommuneClick" />
-              <Button Content="Importer limites Communes" Style="{StaticResource SecBtn}" Click="OnImportCommuneBoundsClick" />
+              <Button Content="{Binding BtnSaveCommune}" Click="OnSaveCommuneClick" />
+              <Button Content="{Binding BtnDeleteCommune}" Style="{StaticResource DangerBtn}" Click="OnDeleteCommuneClick" />
+              <Button Content="{Binding BtnImportComBounds}" Style="{StaticResource SecBtn}" Click="OnImportCommuneBoundsClick" />
             </WrapPanel>
             <DataGrid x:Name="GridCommunes" ItemsSource="{Binding Communes}" AutoGenerateColumns="False" IsReadOnly="True"
                       SelectionChanged="OnCommuneSelectionChanged" MaxHeight="160" FontSize="10.5">
@@ -283,32 +286,32 @@
         </ScrollViewer>
       </TabItem>
 
-      <!-- 4. DÉPENDANCES (édition complète + filtres) -->
+      <!-- 3. DÉPENDANCES -->
       <TabItem Header="{Binding TabDeps}">
         <DockPanel Margin="4">
           <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+            <Button Content="{Binding BtnNewDep}" Style="{StaticResource SuccessBtn}" FontWeight="Bold" Click="OnNewDepClick" />
             <Button Content="{Binding BtnDrawAll}" Click="OnDrawAllNetworkClick" />
-            <Button Content="Tracer amont" Style="{StaticResource SecBtn}" Click="OnTraceUpClick" />
-            <Button Content="Tracer aval" Style="{StaticResource SecBtn}" Click="OnTraceDownClick" />
-            <Button Content="JSON Déps." Style="{StaticResource SecBtn}" Click="OnExportDepsJsonClick" />
-            <Button Content="Valider lien" Click="OnValidateDepClick" />
-            <Button Content="Supprimer" Style="{StaticResource DangerBtn}" Click="OnDeleteDepClick" />
+            <Button Content="{Binding BtnTraceUp}" Style="{StaticResource SecBtn}" Click="OnTraceUpClick" />
+            <Button Content="{Binding BtnTraceDown}" Style="{StaticResource SecBtn}" Click="OnTraceDownClick" />
+            <Button Content="{Binding BtnExportDepsJson}" Style="{StaticResource SecBtn}" Click="OnExportDepsJsonClick" />
+            <Button Content="{Binding BtnValidateLink}" Click="OnValidateDepClick" />
+            <Button Content="{Binding BtnDelete}" Style="{StaticResource DangerBtn}" Click="OnDeleteDepClick" />
           </WrapPanel>
 
-          <!-- Filtres dépendances -->
           <Grid DockPanel.Dock="Top" Margin="0,0,0,4">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="2*" />
               <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Margin="0,0,3,0">
-              <TextBlock Text="Recherche (amont, aval, type, justification) :" FontSize="9.5" Foreground="#475569" />
+              <TextBlock Text="{Binding LblSearchDep}" FontSize="9.5" Foreground="#475569" />
               <TextBox x:Name="TxtDepFilterSearch" TextChanged="OnFilterChanged" />
             </StackPanel>
             <StackPanel Grid.Column="1">
-              <TextBlock Text="Nature :" FontSize="9.5" Foreground="#475569" />
+              <TextBlock Text="{Binding LblNature}" FontSize="9.5" Foreground="#475569" />
               <ComboBox x:Name="CmbDepFilterNature" SelectedIndex="0" SelectionChanged="OnFilterChanged" Margin="0,2,0,4">
-                <ComboBoxItem Tag="" Content="Toutes" />
+                <ComboBoxItem Tag="" Content="*" />
                 <ComboBoxItem Tag="PHYSICAL" Content="PHYSICAL" />
                 <ComboBoxItem Tag="DIGITAL_CYBER" Content="DIGITAL_CYBER" />
                 <ComboBoxItem Tag="GEOGRAPHIC" Content="GEOGRAPHIC" />
@@ -317,18 +320,17 @@
             </StackPanel>
           </Grid>
 
-          <!-- Formulaire complet Ajouter / Modifier -->
-          <Expander DockPanel.Dock="Top" x:Name="ExpDepForm" Header="Créer / Modifier une dépendance (cliquez une ligne pour éditer)" Margin="0,2,0,6">
-            <ScrollViewer MaxHeight="270" VerticalScrollBarVisibility="Auto">
+          <Expander DockPanel.Dock="Top" x:Name="ExpDepForm" IsExpanded="True" Header="{Binding ExpDepForm}" Margin="0,2,0,6">
+            <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
               <StackPanel Margin="4">
-                <TextBlock Text="Service AMONT :" FontSize="10.5" />
+                <TextBlock Text="{Binding LblSvcUp}" FontSize="10.5" />
                 <ComboBox x:Name="CmbDepUp" ItemsSource="{Binding Services}" DisplayMemberPath="DisplayLabel" Margin="0,2,0,4" />
-                <TextBlock Text="Service AVAL :" FontSize="10.5" />
+                <TextBlock Text="{Binding LblSvcDown}" FontSize="10.5" />
                 <ComboBox x:Name="CmbDepDown" ItemsSource="{Binding Services}" DisplayMemberPath="DisplayLabel" Margin="0,2,0,4" />
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
                   <StackPanel Grid.Column="0" Margin="0,0,3,0">
-                    <TextBlock Text="Nature :" FontSize="10.5" />
+                    <TextBlock Text="{Binding LblNature}" FontSize="10.5" />
                     <ComboBox x:Name="CmbDepNature" SelectedIndex="0" Margin="0,2,0,4">
                       <ComboBoxItem Content="PHYSICAL" />
                       <ComboBoxItem Content="DIGITAL_CYBER" />
@@ -336,21 +338,21 @@
                       <ComboBoxItem Content="FUNCTIONAL_ORG" />
                     </ComboBox>
                   </StackPanel>
-                  <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="Code type :" FontSize="10.5" /><TextBox x:Name="TxtDepTypeCode" Text="PHYSICAL" /></StackPanel>
-                  <StackPanel Grid.Column="2"><TextBlock Text="Nom type :" FontSize="10.5" /><TextBox x:Name="TxtDepTypeName" Text="Flux physique" /></StackPanel>
+                  <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="{Binding LblTypeCode}" FontSize="10.5" /><TextBox x:Name="TxtDepTypeCode" Text="PHYSICAL" /></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Text="{Binding LblTypeName}" FontSize="10.5" /><TextBox x:Name="TxtDepTypeName" Text="Flux physique" /></StackPanel>
                 </Grid>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Intensité :" FontSize="10" /><TextBox x:Name="TxtDepIntensity" Text="0.80" /></StackPanel>
-                  <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="Seuil :" FontSize="10" /><TextBox x:Name="TxtDepThreshold" Text="0.50" /></StackPanel>
-                  <StackPanel Grid.Column="2" Margin="0,0,3,0"><TextBlock Text="Délai (m) :" FontSize="10" /><TextBox x:Name="TxtDepLag" Text="15" /></StackPanel>
-                  <StackPanel Grid.Column="3"><TextBlock Text="Auton. (h) :" FontSize="10" /><TextBox x:Name="TxtDepAutonomy" Text="4" /></StackPanel>
+                  <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblIntensity}" FontSize="10" /><TextBox x:Name="TxtDepIntensity" Text="0.80" /></StackPanel>
+                  <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="{Binding LblThreshold}" FontSize="10" /><TextBox x:Name="TxtDepThreshold" Text="0.50" /></StackPanel>
+                  <StackPanel Grid.Column="2" Margin="0,0,3,0"><TextBlock Text="{Binding LblLag}" FontSize="10" /><TextBox x:Name="TxtDepLag" Text="15" /></StackPanel>
+                  <StackPanel Grid.Column="3"><TextBlock Text="{Binding LblAutonomy}" FontSize="10" /><TextBox x:Name="TxtDepAutonomy" Text="4" /></StackPanel>
                 </Grid>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-                  <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Subst. (0–1) :" FontSize="10" /><TextBox x:Name="TxtDepSub" Text="0.25" /></StackPanel>
+                  <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblSub}" FontSize="10" /><TextBox x:Name="TxtDepSub" Text="0.25" /></StackPanel>
                   <StackPanel Grid.Column="1" Margin="0,0,3,0">
-                    <TextBlock Text="Transfert :" FontSize="10" />
+                    <TextBlock Text="{Binding LblTransfer}" FontSize="10" />
                     <ComboBox x:Name="CmbDepTransfer" SelectedIndex="0" Margin="0,2,0,4">
                       <ComboBoxItem Content="LINEAR" />
                       <ComboBoxItem Content="STEP_THRESHOLD" />
@@ -359,7 +361,7 @@
                     </ComboBox>
                   </StackPanel>
                   <StackPanel Grid.Column="2" Margin="0,0,3,0">
-                    <TextBlock Text="Confiance :" FontSize="10" />
+                    <TextBlock Text="{Binding LblConfidence}" FontSize="10" />
                     <ComboBox x:Name="CmbDepConfidence" SelectedIndex="1" Margin="0,2,0,4">
                       <ComboBoxItem Content="VERIFIED_FIELD" />
                       <ComboBoxItem Content="EXPERT_NORMATIVE" />
@@ -368,7 +370,7 @@
                     </ComboBox>
                   </StackPanel>
                   <StackPanel Grid.Column="3">
-                    <TextBlock Text="Statut :" FontSize="10" />
+                    <TextBlock Text="{Binding LblStatus}" FontSize="10" />
                     <ComboBox x:Name="CmbDepStatus" SelectedIndex="2" Margin="0,2,0,4">
                       <ComboBoxItem Content="DRAFT" />
                       <ComboBoxItem Content="PENDING_REVIEW" />
@@ -378,11 +380,11 @@
                     </ComboBox>
                   </StackPanel>
                 </Grid>
-                <TextBlock Text="Justification / Rationale :" FontSize="10.5" />
+                <TextBlock Text="{Binding LblRationale}" FontSize="10.5" />
                 <TextBox x:Name="TxtDepRationale" />
                 <WrapPanel>
                   <Button Content="{Binding BtnSaveDep}" Click="OnSaveDepClick" />
-                  <Button x:Name="BtnNewDep" Content="Nouveau / Vider" Style="{StaticResource SecBtn}" Click="OnNewDepClick" />
+                  <Button x:Name="BtnNewDep" Content="{Binding BtnNewEmpty}" Style="{StaticResource SecBtn}" Click="OnNewDepClick" />
                 </WrapPanel>
               </StackPanel>
             </ScrollViewer>
@@ -402,22 +404,22 @@
         </DockPanel>
       </TabItem>
 
-      <!-- 5. SIMULATION, RADAR, COMPARAISON & RECOMMANDATIONS M9 -->
+      <!-- 4. SIMULATION & RADAR -->
       <TabItem Header="{Binding TabSim}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="6">
-            <TextBlock Text="Service cible (défaillance initiale) :" FontSize="11" />
+            <TextBlock Text="{Binding LblSimTarget}" FontSize="11" />
             <ComboBox x:Name="CmbSimTarget" ItemsSource="{Binding Services}" DisplayMemberPath="DisplayLabel" Margin="0,2,0,6" />
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Horizon (h)" FontSize="10.5" /><TextBox x:Name="TxtSimHorizon" Text="48" /></StackPanel>
-              <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="Durée panne (min)" FontSize="10.5" /><TextBox x:Name="TxtSimDuration" Text="480" /></StackPanel>
-              <StackPanel Grid.Column="2"><TextBlock Text="Dégradation (0-1)" FontSize="10.5" /><TextBox x:Name="TxtSimDeg" Text="0.90" /></StackPanel>
+              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblHorizon}" FontSize="10.5" /><TextBox x:Name="TxtSimHorizon" Text="48" /></StackPanel>
+              <StackPanel Grid.Column="1" Margin="0,0,3,0"><TextBlock Text="{Binding LblDuration}" FontSize="10.5" /><TextBox x:Name="TxtSimDuration" Text="480" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Text="{Binding LblDegradation}" FontSize="10.5" /><TextBox x:Name="TxtSimDeg" Text="0.90" /></StackPanel>
             </Grid>
             <WrapPanel Margin="0,4">
-              <CheckBox x:Name="ChkBackups" Content="Secours" IsChecked="True" Margin="0,0,10,0" />
-              <CheckBox x:Name="ChkSubs" Content="Substitutions" IsChecked="True" Margin="0,0,10,0" />
-              <CheckBox x:Name="ChkCompareReinforced" Content="Comparer renforcé (×2 secours, +20% subst.)" IsChecked="True" />
+              <CheckBox x:Name="ChkBackups" Content="{Binding ChkBackups}" IsChecked="True" Margin="0,0,10,0" />
+              <CheckBox x:Name="ChkSubs" Content="{Binding ChkSubs}" IsChecked="True" Margin="0,0,10,0" />
+              <CheckBox x:Name="ChkCompareReinforced" Content="{Binding ChkCompareReinf}" IsChecked="True" />
             </WrapPanel>
             <WrapPanel Margin="0,2,0,6">
               <Button Content="{Binding BtnRunSim}" Click="OnRunSimulationClick" />
@@ -434,11 +436,11 @@
             <TextBlock Text="{Binding LblQt}" FontWeight="SemiBold" FontSize="11" />
             <ContentControl x:Name="HostQtChart" Margin="0,2,0,8" />
 
-            <TextBlock Text="Scores normalisés — 8 dimensions (الصمود)" FontWeight="SemiBold" FontSize="11" />
+            <TextBlock Text="{Binding LblDimBars}" FontWeight="SemiBold" FontSize="11" />
             <ContentControl x:Name="HostDimChart" Margin="0,2,0,8" />
 
-            <TextBlock Text="Services affectés :" FontWeight="SemiBold" FontSize="11" Margin="0,2,0,2" />
-            <DataGrid ItemsSource="{Binding AffectedServices}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="170" FontSize="10.5" Margin="0,0,0,8">
+            <TextBlock Text="{Binding LblAffected}" FontWeight="SemiBold" FontSize="11" Margin="0,2,0,2" />
+            <DataGrid x:Name="GridAffected" ItemsSource="{Binding AffectedServices}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="170" FontSize="10.5" Margin="0,0,0,8">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Service" Binding="{Binding ServiceCode}" Width="95" />
                 <DataGridTextColumn Header="Min" Binding="{Binding MinPerfText}" Width="46" />
@@ -448,7 +450,7 @@
             </DataGrid>
 
             <TextBlock Text="{Binding LblRecs}" FontWeight="SemiBold" FontSize="11" Margin="0,2,0,2" />
-            <DataGrid ItemsSource="{Binding Recommendations}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="190" FontSize="10">
+            <DataGrid x:Name="GridRecs" ItemsSource="{Binding Recommendations}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="190" FontSize="10">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Prio." Binding="{Binding Priority}" Width="46" />
                 <DataGridTextColumn Header="Service" Binding="{Binding TargetServiceCode}" Width="82" />
@@ -459,7 +461,7 @@
         </ScrollViewer>
       </TabItem>
 
-      <!-- 6. CHRONOLOGIE (TIMELINE) + LECTURE ANIMÉE SUR LA CARTE -->
+      <!-- 5. CHRONOLOGIE + RÉCIT (قصة الانهيار) -->
       <TabItem Header="{Binding TabTimeline}">
         <DockPanel Margin="6">
           <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
@@ -468,13 +470,18 @@
               <Button Content="{Binding BtnPlay}" Style="{StaticResource SuccessBtn}" Click="OnPlayTimelineClick" />
               <Button Content="{Binding BtnStop}" Style="{StaticResource DangerBtn}" Click="OnStopTimelineClick" />
               <TextBlock VerticalAlignment="Center" Margin="8,0,0,0" FontSize="11" FontWeight="SemiBold"
-                         Text="{Binding CascadeCurrentStep, StringFormat='Étape {0}'}" />
+                         Text="{Binding CascadeCurrentStep}" />
             </WrapPanel>
             <Slider Minimum="0" Maximum="{Binding CascadeMaxStep}" Value="{Binding CascadeCurrentStep, Mode=TwoWay}"
-                    TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,2" />
+                    TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,2,0,4" />
           </StackPanel>
 
-          <DataGrid ItemsSource="{Binding CascadingEffects}" AutoGenerateColumns="False" IsReadOnly="True" FontSize="10">
+          <GroupBox DockPanel.Dock="Bottom" Header="{Binding LblNarrative}" Margin="0,6,0,0">
+            <TextBox Text="{Binding CascadeNarrativeText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto" MaxHeight="120" Background="#FFFBEB" FontSize="10.5" Padding="5" />
+          </GroupBox>
+
+          <DataGrid x:Name="GridTimeline" ItemsSource="{Binding CascadingEffects}" AutoGenerateColumns="False" IsReadOnly="True" FontSize="10">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Ét." Binding="{Binding StepIndex}" Width="34" />
               <DataGridTextColumn Header="t (m)" Binding="{Binding ElapsedMin}" Width="42" />
@@ -491,21 +498,157 @@
         </DockPanel>
       </TabItem>
 
+      <!-- 6. DÉCISION (Modules ResilienceIC : Priorités/SPOF, Sensibilité, Grappes, Secours, Audit liens) -->
+      <TabItem Header="{Binding TabDecision}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="6">
+            <!-- A. Symbologie rapide sur la TDM -->
+            <WrapPanel Margin="0,0,0,6">
+              <Button Content="{Binding BtnSymSector}" Style="{StaticResource SecBtn}" Click="OnSymSectorClick" />
+              <Button Content="{Binding BtnSymPrio}" Style="{StaticResource DangerBtn}" Click="OnSymPriorityClick" />
+              <Button Content="{Binding BtnSymResi}" Style="{StaticResource SuccessBtn}" Click="OnSymResilienceClick" />
+            </WrapPanel>
+
+            <!-- B. Priorités de protection & SPOF -->
+            <Expander Header="{Binding LblDecPrio}" IsExpanded="True" Margin="0,0,0,6">
+              <StackPanel Margin="4">
+                <WrapPanel Margin="0,0,0,4">
+                  <ComboBox x:Name="CmbPrioSort" SelectedIndex="0" Width="115" Margin="0,2,4,2">
+                    <ComboBoxItem Tag="RISK" Content="RISK" />
+                    <ComboBoxItem Tag="POP" Content="POP" />
+                    <ComboBoxItem Tag="CASCADE" Content="CASCADE" />
+                  </ComboBox>
+                  <Button Content="{Binding BtnRunPrio}" Click="OnRunPrioritiesClick" />
+                </WrapPanel>
+                <DataGrid x:Name="GridPriorities" ItemsSource="{Binding Priorities}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="165" FontSize="10">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Rang" Binding="{Binding Rank}" Width="34" />
+                    <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="74" />
+                    <DataGridTextColumn Header="Sect." Binding="{Binding SectorCode}" Width="40" />
+                    <DataGridTextColumn Header="Crit.%" Binding="{Binding CriticalityPct}" Width="44" />
+                    <DataGridTextColumn Header="Résil.%" Binding="{Binding ResiliencePct}" Width="44" />
+                    <DataGridTextColumn Header="Risque" Binding="{Binding RiskIndex}" Width="44" />
+                    <DataGridTextColumn Header="Casc." Binding="{Binding CascadeCount}" Width="38" />
+                    <DataGridTextColumn Header="SPOF" Binding="{Binding SpofLabel}" Width="*" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </StackPanel>
+            </Expander>
+
+            <!-- C. Sensibilité Monte Carlo + Spearman -->
+            <Expander Header="{Binding LblDecSens}" IsExpanded="False" Margin="0,0,0,6">
+              <StackPanel Margin="4">
+                <Grid Margin="0,0,0,4">
+                  <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                  <StackPanel Grid.Column="0" Margin="0,0,3,0">
+                    <TextBlock Text="{Binding LblIterations}" FontSize="10" />
+                    <TextBox x:Name="TxtSensIter" Text="300" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Margin="0,0,3,0">
+                    <TextBlock Text="{Binding LblAmplitude}" FontSize="10" />
+                    <TextBox x:Name="TxtSensAmp" Text="20" />
+                  </StackPanel>
+                  <Button Grid.Column="2" Content="{Binding BtnRunSens}" Click="OnRunSensitivityClick" VerticalAlignment="Bottom" Margin="2,0,0,4" />
+                </Grid>
+                <Border Background="#F1F5F9" CornerRadius="3" Padding="5,3" Margin="0,0,0,4">
+                  <TextBlock Text="{Binding SensitivitySummaryText}" FontSize="10.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </Border>
+                <DataGrid x:Name="GridSensitivity" ItemsSource="{Binding SensitivityItems}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="160" FontSize="10">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Rang" Binding="{Binding BaseRank}" Width="36" />
+                    <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="74" />
+                    <DataGridTextColumn Header="Rg moy." Binding="{Binding MeanRank}" Width="50" />
+                    <DataGridTextColumn Header="Top N%" Binding="{Binding PctTopN}" Width="50" />
+                    <DataGridTextColumn Header="Stabilité" Binding="{Binding StabilityLabel}" Width="*" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </StackPanel>
+            </Expander>
+
+            <!-- D. Aléa × Dépendance & Grappes multi-secteurs -->
+            <Expander Header="{Binding LblDecClusters}" IsExpanded="False" Margin="0,0,0,6">
+              <StackPanel Margin="4">
+                <Grid Margin="0,0,0,4">
+                  <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                  <StackPanel Grid.Column="0" Margin="0,0,3,0">
+                    <TextBlock Text="{Binding LblMinRisk}" FontSize="10" />
+                    <TextBox x:Name="TxtClusterRisk" Text="0.45" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Margin="0,0,3,0">
+                    <TextBlock Text="{Binding LblRadiusM}" FontSize="10" />
+                    <TextBox x:Name="TxtClusterRadius" Text="500" />
+                  </StackPanel>
+                  <Button Grid.Column="2" Content="{Binding BtnRunClusters}" Style="{StaticResource AmberBtn}" Click="OnRunClustersClick" VerticalAlignment="Bottom" Margin="2,0,0,4" />
+                </Grid>
+                <DataGrid x:Name="GridClusters" ItemsSource="{Binding HazardClusters}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="155" FontSize="10">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="74" />
+                    <DataGridTextColumn Header="Sect." Binding="{Binding SectorCode}" Width="40" />
+                    <DataGridTextColumn Header="Risque" Binding="{Binding RiskScore}" Width="46" />
+                    <DataGridTextColumn Header="Casc." Binding="{Binding CascadeCount}" Width="38" />
+                    <DataGridTextColumn Header="Grappe" Binding="{Binding MultiSectorLabel}" Width="*" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </StackPanel>
+            </Expander>
+
+            <!-- E. Disponibilité des secours (Protection civile / جاهزية التدخل) -->
+            <Expander Header="{Binding LblDecRescue}" IsExpanded="False" Margin="0,0,0,6">
+              <StackPanel Margin="4">
+                <Grid Margin="0,0,0,4">
+                  <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                  <StackPanel Grid.Column="0" Margin="0,0,3,0">
+                    <TextBlock Text="{Binding LblThreshMin}" FontSize="10" />
+                    <TextBox x:Name="TxtRescueThresh" Text="15" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Margin="0,0,3,0">
+                    <TextBlock Text="{Binding LblSpeedKmh}" FontSize="10" />
+                    <TextBox x:Name="TxtRescueSpeed" Text="40" />
+                  </StackPanel>
+                  <Button Grid.Column="2" Content="{Binding BtnRunRescue}" Style="{StaticResource SuccessBtn}" Click="OnRunRescueClick" VerticalAlignment="Bottom" Margin="2,0,0,4" />
+                </Grid>
+                <Border Background="#ECFDF5" CornerRadius="3" Padding="5,3" Margin="0,0,0,4">
+                  <TextBlock Text="{Binding ReadinessSummaryText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#065F46" TextWrapping="Wrap" />
+                </Border>
+                <DataGrid x:Name="GridReadiness" ItemsSource="{Binding CommuneReadiness}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="145" FontSize="10">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Commune" Binding="{Binding Commune}" Width="*" />
+                    <DataGridTextColumn Header="W." Binding="{Binding WilayaCode}" Width="34" />
+                    <DataGridTextColumn Header="Couv." Binding="{Binding CoveredAssets}" Width="44" />
+                    <DataGridTextColumn Header="%" Binding="{Binding CoveragePct}" Width="46" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </StackPanel>
+            </Expander>
+
+            <!-- F. Contrôle qualité des liens -->
+            <Expander Header="{Binding LblDecAudit}" IsExpanded="True">
+              <StackPanel Margin="4">
+                <Button Content="{Binding BtnAuditLinks}" Style="{StaticResource SecBtn}" Click="OnAuditLinksClick" HorizontalAlignment="Left" />
+                <Border Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="3" Padding="6" Margin="0,4,0,0">
+                  <TextBlock Text="{Binding LinkAuditSummaryText}" FontSize="10.5" TextWrapping="Wrap" />
+                </Border>
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
       <!-- 7. ADMINISTRATION & GOUVERNANCE -->
       <TabItem Header="{Binding TabAdmin}">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="6">
-            <TextBlock Text="Gestion des utilisateurs (hash scrypt compatible Web)" FontWeight="SemiBold" Margin="0,0,0,4" />
+            <TextBlock Text="{Binding LblUsersTitle}" FontWeight="SemiBold" Margin="0,0,0,4" />
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Identifiant :" FontSize="10.5" /><TextBox x:Name="TxtUsrName" /></StackPanel>
-              <StackPanel Grid.Column="1"><TextBlock Text="Nom complet :" FontSize="10.5" /><TextBox x:Name="TxtUsrDisplay" /></StackPanel>
+              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblUsername}" FontSize="10.5" /><TextBox x:Name="TxtUsrName" /></StackPanel>
+              <StackPanel Grid.Column="1"><TextBlock Text="{Binding LblDisplayName}" FontSize="10.5" /><TextBox x:Name="TxtUsrDisplay" /></StackPanel>
             </Grid>
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="Mot de passe :" FontSize="10.5" /><PasswordBox x:Name="PwdUsrPassword" /></StackPanel>
+              <StackPanel Grid.Column="0" Margin="0,0,3,0"><TextBlock Text="{Binding LblPassword}" FontSize="10.5" /><PasswordBox x:Name="PwdUsrPassword" /></StackPanel>
               <StackPanel Grid.Column="1" Margin="0,0,3,0">
-                <TextBlock Text="Rôle :" FontSize="10.5" />
+                <TextBlock Text="{Binding LblRole}" FontSize="10.5" />
                 <ComboBox x:Name="CmbUsrRole" SelectedIndex="1">
                   <ComboBoxItem Content="ADMIN_SEC" />
                   <ComboBoxItem Content="ANALYST_SIG" />
@@ -514,11 +657,11 @@
                   <ComboBoxItem Content="AUDITOR" />
                 </ComboBox>
               </StackPanel>
-              <StackPanel Grid.Column="2"><TextBlock Text="Wilaya :" FontSize="10.5" /><TextBox x:Name="TxtUsrWilaya" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Text="{Binding LblWilaya}" FontSize="10.5" /><TextBox x:Name="TxtUsrWilaya" /></StackPanel>
             </Grid>
             <WrapPanel>
-              <Button Content="Créer / MàJ utilisateur" Click="OnSaveUserClick" />
-              <Button Content="Supprimer sélection" Style="{StaticResource DangerBtn}" Click="OnDeleteUserClick" />
+              <Button Content="{Binding BtnSaveUser}" Click="OnSaveUserClick" />
+              <Button Content="{Binding BtnDeleteUser}" Style="{StaticResource DangerBtn}" Click="OnDeleteUserClick" />
             </WrapPanel>
             <DataGrid x:Name="GridUsers" ItemsSource="{Binding Users}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="130" FontSize="10.5" Margin="0,4,0,10">
               <DataGrid.Columns>
@@ -528,22 +671,22 @@
               </DataGrid.Columns>
             </DataGrid>
 
-            <TextBlock Text="Réinitialisation sélective de la base" FontWeight="SemiBold" Foreground="#B91C1C" Margin="0,4,0,4" />
+            <TextBlock Text="{Binding LblResetTitle}" FontWeight="SemiBold" Foreground="#B91C1C" Margin="0,4,0,4" />
             <WrapPanel>
-              <CheckBox x:Name="ChkResetScenarios" Content="Scénarios" Margin="0,0,8,4" />
-              <CheckBox x:Name="ChkResetDeps" Content="Dépendances" Margin="0,0,8,4" />
-              <CheckBox x:Name="ChkResetInfras" Content="Infrastructures" Margin="0,0,8,4" />
-              <CheckBox x:Name="ChkResetBoundaries" Content="Limites" Margin="0,0,8,4" />
-              <CheckBox x:Name="ChkResetCommunes" Content="Communes" Margin="0,0,8,4" />
-              <CheckBox x:Name="ChkResetWilayas" Content="Wilayas" Margin="0,0,8,4" />
-              <CheckBox x:Name="ChkResetAudit" Content="Audit" Margin="0,0,8,4" />
+              <CheckBox x:Name="ChkResetScenarios" Content="{Binding ChkScenarios}" Margin="0,0,8,4" />
+              <CheckBox x:Name="ChkResetDeps" Content="{Binding ChkDeps}" Margin="0,0,8,4" />
+              <CheckBox x:Name="ChkResetInfras" Content="{Binding ChkInfras}" Margin="0,0,8,4" />
+              <CheckBox x:Name="ChkResetBoundaries" Content="{Binding ChkBounds}" Margin="0,0,8,4" />
+              <CheckBox x:Name="ChkResetCommunes" Content="{Binding ChkCommunes}" Margin="0,0,8,4" />
+              <CheckBox x:Name="ChkResetWilayas" Content="{Binding ChkWilayas}" Margin="0,0,8,4" />
+              <CheckBox x:Name="ChkResetAudit" Content="{Binding ChkAudit}" Margin="0,0,8,4" />
             </WrapPanel>
-            <TextBlock Text="Tapez RESET pour approuver la suppression :" FontSize="10.5" />
+            <TextBlock Text="{Binding LblResetConfirm}" FontSize="10.5" />
             <TextBox x:Name="TxtResetConfirm" />
-            <Button Content="Réinitialiser les éléments cochés" Style="{StaticResource DangerBtn}" Click="OnResetDbClick" HorizontalAlignment="Left" />
+            <Button Content="{Binding BtnResetDb}" Style="{StaticResource DangerBtn}" Click="OnResetDbClick" HorizontalAlignment="Left" />
 
-            <TextBlock Text="Journal d’audit (immuable)" FontWeight="SemiBold" Margin="0,10,0,4" />
-            <DataGrid ItemsSource="{Binding AuditLogs}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="160" FontSize="10">
+            <TextBlock Text="{Binding LblAuditLog}" FontWeight="SemiBold" Margin="0,10,0,4" />
+            <DataGrid x:Name="GridAudit" ItemsSource="{Binding AuditLogs}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="160" FontSize="10">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Date" Binding="{Binding OccurredAt}" Width="115" />
                 <DataGridTextColumn Header="Action" Binding="{Binding Action}" Width="110" />
@@ -557,13 +700,13 @@
       <!-- 8. RAPPORTS & EXPORTS -->
       <TabItem Header="{Binding TabReports}">
         <StackPanel Margin="10">
-          <TextBlock Text="Rapports autonomes &amp; Exports" FontWeight="Bold" FontSize="13" Margin="0,0,0,6" />
-          <TextBlock Text="Générez des rapports complets directement depuis ArcGIS Pro (sans plateforme web) avec diagramme Radar SVG, courbe Q(t), KPIs, inventaire, dépendances et recommandations M9." TextWrapping="Wrap" FontSize="11" Foreground="#475569" Margin="0,0,0,10" />
-          <Button Content="Exporter Rapport Complet HTML / Imprimable PDF (avec Radar)" Click="OnExportHtmlClick" Margin="0,2" />
-          <Button Content="Exporter Synthèse Décisionnelle (.md)" Style="{StaticResource SecBtn}" Click="OnExportMdClick" Margin="0,2" />
-          <Button Content="Exporter GeoJSON Complet (Points + LineStrings)" Style="{StaticResource SecBtn}" Click="OnExportGeoJsonClick" Margin="0,2" />
-          <Button Content="Exporter JSON — Infrastructures uniquement" Style="{StaticResource SecBtn}" Click="OnExportInfrasJsonClick" Margin="0,2" />
-          <Button Content="Exporter JSON — Dépendances uniquement" Style="{StaticResource SecBtn}" Click="OnExportDepsJsonClick" Margin="0,2" />
+          <TextBlock Text="{Binding LblReportsTitle}" FontWeight="Bold" FontSize="13" Margin="0,0,0,6" />
+          <TextBlock Text="{Binding LblReportsDesc}" TextWrapping="Wrap" FontSize="11" Foreground="#475569" Margin="0,0,0,10" />
+          <Button Content="{Binding BtnExportHtmlFull}" Click="OnExportHtmlClick" Margin="0,2" />
+          <Button Content="{Binding BtnExportMdFull}" Style="{StaticResource SecBtn}" Click="OnExportMdClick" Margin="0,2" />
+          <Button Content="{Binding BtnExportGeoFull}" Style="{StaticResource SecBtn}" Click="OnExportGeoJsonClick" Margin="0,2" />
+          <Button Content="{Binding BtnExportInfFull}" Style="{StaticResource SecBtn}" Click="OnExportInfrasJsonClick" Margin="0,2" />
+          <Button Content="{Binding BtnExportDepFull}" Style="{StaticResource SecBtn}" Click="OnExportDepsJsonClick" Margin="0,2" />
           <Button Content="{Binding BtnOpenCharts}" Click="OnOpenChartsClick" Margin="0,8,0,2" />
         </StackPanel>
       </TabItem>

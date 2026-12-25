@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>ResilienceIC</RootNamespace>
+    <AssemblyName>ResilienceIC</AssemblyName>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PlatformTarget>x64</PlatformTarget>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Esri.ArcGISPro.Extensions30" Version="3.3.3.52636" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Config.daml" />
+    <Content Include="Images\AddinDesktop16.png" />
+    <Content Include="Images\AddinDesktop32.png" />
+    <!-- Le dossier Toolbox voisin est placé dans Install\Toolbox du .esriAddinX -->
+    <Content Include="..\Toolbox\*.pyt;..\Toolbox\*.py" Link="Install\Toolbox\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

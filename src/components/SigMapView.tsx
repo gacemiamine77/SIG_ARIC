@@ -15,18 +15,21 @@ import MultiPolygon from 'ol/geom/MultiPolygon';
 import Draw from 'ol/interaction/Draw';
 import { fromLonLat, toLonLat } from 'ol/proj';
 import { Circle as CircleStyle, Fill, Icon, RegularShape, Stroke, Style, Text } from 'ol/style';
-import { ArrowLeftRight, GitBranch, Globe, Layers, LocateFixed, MapPinPlus, Pencil, Play, Trash2, Upload, Waves, X } from 'lucide-react';
+import { ArrowLeftRight, GitBranch, Globe, Layers, LocateFixed, MapPinPlus, Pencil, Play, ShieldAlert, Trash2, Upload, Waves, X } from 'lucide-react';
 import type { InfrastructureWritePayload } from '../api';
 import { useUi } from '../i18n/UiContext';
-import { extractMultiPolygonFromGeoJson, getMultiPolygonBounds } from '../shared/geoUtils';
+import { createCircleMultiPolygon, extractMultiPolygonFromGeoJson, getMultiPolygonBounds } from '../shared/geoUtils';
+import { INTERVENTION_AGENCIES, resolveInterventionParams } from '../shared/interventions';
 import { getSectorCircleMarkerDataUri } from '../shared/sectorIcons';
 import type {
   Commune,
+  CrisisInterventionInput,
   ExternalWmsLayer,
   HazardZone,
   InfrastructureRecord,
   MultiPolygonCoords,
   OperationalState,
+  PerturbationType,
   Sector,
   ServiceDependency,
   ServiceRecord,
@@ -254,6 +257,8 @@ export function SigMapView({
   onHazardZoneChange,
   drawZoneRequestId,
   onSimulateHazardZone,
+  interventions = [],
+  perturbationTargets = [],
 }: {
   infrastructures: InfrastructureRecord[];
   services: ServiceRecord[];
@@ -293,6 +298,8 @@ export function SigMapView({
   onHazardZoneChange: (zone: HazardZone | null) => void;
   drawZoneRequestId?: number;
   onSimulateHazardZone?: () => void;
+  interventions?: CrisisInterventionInput[];
+  perturbationTargets?: Array<{ infraId: string; type: PerturbationType; isSecondStrike?: boolean }>;
 }) {
   const { lang, sectorName, wilayaName } = useUi();
   const ar = lang === 'ar';
@@ -302,6 +309,7 @@ export function SigMapView({
   const footprintSourceRef = useRef<VectorSource>(new VectorSource());
   const boundarySourceRef = useRef<VectorSource>(new VectorSource());
   const hazardSourceRef = useRef<VectorSource>(new VectorSource());
+  const interventionSourceRef = useRef<VectorSource>(new VectorSource());
   const depSourceRef = useRef<VectorSource>(new VectorSource());
   const corridorSourceRef = useRef<VectorSource>(new VectorSource());
   const draftSourceRef = useRef<VectorSource>(new VectorSource());
@@ -313,6 +321,7 @@ export function SigMapView({
   const corridorLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const boundaryLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const hazardLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
+  const interventionLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const depLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const footprintLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const wmsOlLayersRef = useRef<globalThis.Map<string, TileLayer<TileWMS>>>(new globalThis.Map());
@@ -325,6 +334,7 @@ export function SigMapView({
   const [showCorridors, setShowCorridors] = useState(true);
   const [showFootprints, setShowFootprints] = useState(true);
   const [showBoundaries, setShowBoundaries] = useState(true);
+  const [showInterventions, setShowInterventions] = useState(true);
   const [drawZoneMode, setDrawZoneMode] = useState(false);
   const [zoneMsg, setZoneMsg] = useState<string | null>(null);
   const [showWmsPanel, setShowWmsPanel] = useState(false);
@@ -559,17 +569,19 @@ export function SigMapView({
     const depLayer = new VectorLayer({ source: depSourceRef.current });
     const depDraftLayer = new VectorLayer({ source: depDraftSourceRef.current });
     const infraLayer = new VectorLayer({ source: infraSourceRef.current });
+    const interventionLayer = new VectorLayer({ source: interventionSourceRef.current });
     const draftLayer = new VectorLayer({ source: draftSourceRef.current });
 
     boundaryLayerRef.current = boundaryLayer;
     hazardLayerRef.current = hazardLayer;
+    interventionLayerRef.current = interventionLayer;
     corridorLayerRef.current = corridorLayer;
     footprintLayerRef.current = footprintLayer;
     depLayerRef.current = depLayer;
 
     const map = new Map({
       target: containerRef.current,
-      layers: [mutedBaseLayer, colorBaseLayer, labelBaseLayer, boundaryLayer, corridorLayer, footprintLayer, hazardLayer, depLayer, depDraftLayer, infraLayer, draftLayer],
+      layers: [mutedBaseLayer, colorBaseLayer, labelBaseLayer, boundaryLayer, corridorLayer, footprintLayer, hazardLayer, depLayer, depDraftLayer, infraLayer, interventionLayer, draftLayer],
       view: new View({
         center: fromLonLat([3.13, 36.65]),
         zoom: 10,
@@ -955,13 +967,170 @@ export function SigMapView({
     }
   }, [basemapId]);
 
+  // Render deployed crisis intervention units, perimeter rings, and sabotage / 2nd-strike targets
+  useEffect(() => {
+    const src = interventionSourceRef.current;
+    src.clear();
+    if (!showInterventions) return;
+
+    const byId = new globalThis.Map(infrastructures.map((i) => [i.id, i]));
+
+    // 1. Sabotage & second-strike threat markers / dashed crimson rings
+    const seenThreat = new Set<string>();
+    for (const tgt of perturbationTargets) {
+      if (tgt.type !== 'ENEMY_SABOTAGE' && tgt.type !== 'SECOND_STRIKE' && !tgt.isSecondStrike) continue;
+      const inf = byId.get(tgt.infraId);
+      if (!inf) continue;
+      const isSecond = Boolean(tgt.isSecondStrike || tgt.type === 'SECOND_STRIKE');
+      const key = `${tgt.infraId}:${isSecond ? '2' : 'S'}`;
+      if (seenThreat.has(key)) continue;
+      seenThreat.add(key);
+
+      const radiusKm = isSecond ? 2.4 : 1.1;
+      const ringMp = createCircleMultiPolygon(inf.lonLat, radiusKm, 48);
+      const ringFeat = new Feature({
+        geometry: new MultiPolygon(
+          ringMp.map((poly) => poly.map((ring) => ring.map((pt) => fromLonLat(pt)))),
+        ),
+      });
+      ringFeat.setStyle(
+        new Style({
+          fill: new Fill({
+            color: isSecond ? 'rgba(153, 27, 27, 0.14)' : 'rgba(220, 38, 38, 0.16)',
+          }),
+          stroke: new Stroke({
+            color: isSecond ? '#991B1B' : '#DC2626',
+            width: isSecond ? 3 : 2.4,
+            lineDash: isSecond ? [10, 5] : [6, 4],
+          }),
+        }),
+      );
+      src.addFeature(ringFeat);
+
+      const badgeFeat = new Feature({
+        geometry: new Point(fromLonLat(inf.lonLat)),
+      });
+      badgeFeat.setStyle(
+        new Style({
+          text: new Text({
+            text: isSecond
+              ? ar ? '⚠ ضربة ثانية' : '⚠ 2e FRAPPE'
+              : ar ? '⚠ عمل تخريبي' : '⚠ SABOTAGE',
+            offsetY: isSecond ? -36 : -24,
+            font: '700 10px sans-serif',
+            fill: new Fill({ color: '#FFFFFF' }),
+            backgroundFill: new Fill({ color: isSecond ? '#7F1D1D' : '#DC2626' }),
+            backgroundStroke: new Stroke({ color: '#FFFFFF', width: 1.2 }),
+            padding: [2, 5, 2, 5],
+          }),
+        }),
+      );
+      src.addFeature(badgeFeat);
+    }
+
+    // 2. Group active interventions by site so agency badges orbit cleanly without overlapping
+    const bySite = new globalThis.Map<string, CrisisInterventionInput[]>();
+    for (const iv of interventions) {
+      if (!byId.has(iv.targetInfraId)) continue;
+      const list = bySite.get(iv.targetInfraId) ?? [];
+      list.push(iv);
+      bySite.set(iv.targetInfraId, list);
+    }
+
+    for (const [infraId, units] of bySite.entries()) {
+      const inf = byId.get(infraId);
+      if (!inf) continue;
+
+      // Perimeter rings for deployed/en-route units
+      for (const iv of units) {
+        if (iv.status === 'STANDBY') continue;
+        const meta = INTERVENTION_AGENCIES[iv.agency];
+        const params = resolveInterventionParams(iv);
+        const radiusKm = Math.max(0.15, params.perimeterRadiusM / 1000);
+        const mp = createCircleMultiPolygon(inf.lonLat, radiusKm, 48);
+        const feat = new Feature({
+          geometry: new MultiPolygon(
+            mp.map((poly) => poly.map((ring) => ring.map((pt) => fromLonLat(pt)))),
+          ),
+        });
+        const isAnpShield = iv.agency === 'ANP' && iv.protectsAgainstSecondStrike !== false;
+        feat.setStyle(
+          new Style({
+            fill: new Fill({ color: meta.ringColorRgba }),
+            stroke: new Stroke({
+              color: meta.colorHex,
+              width: isAnpShield ? 2.8 : 1.8,
+              lineDash: iv.status === 'EN_ROUTE' ? [3, 5] : isAnpShield ? [12, 6] : [6, 4],
+            }),
+          }),
+        );
+        src.addFeature(feat);
+
+        // Extra protective outer umbrella ring for ANP 2nd-strike defense
+        if (isAnpShield) {
+          const outerMp = createCircleMultiPolygon(inf.lonLat, radiusKm * 1.45, 48);
+          const outerFeat = new Feature({
+            geometry: new MultiPolygon(
+              outerMp.map((poly) => poly.map((ring) => ring.map((pt) => fromLonLat(pt)))),
+            ),
+          });
+          outerFeat.setStyle(
+            new Style({
+              stroke: new Stroke({
+                color: 'rgba(21, 128, 61, 0.65)',
+                width: 1.5,
+                lineDash: [4, 6],
+              }),
+            }),
+          );
+          src.addFeature(outerFeat);
+        }
+      }
+
+      // Orbiting badge markers around site coordinate
+      units.forEach((iv, idx) => {
+        const meta = INTERVENTION_AGENCIES[iv.agency];
+        const angle = (2 * Math.PI * idx) / Math.max(1, units.length) - Math.PI / 2;
+        const orbitDeg = units.length > 1 ? 0.011 : 0.006;
+        const lon = inf.lonLat[0] + Math.cos(angle) * orbitDeg;
+        const lat = inf.lonLat[1] + Math.sin(angle) * (orbitDeg * 0.78);
+        const marker = new Feature({
+          geometry: new Point(fromLonLat([lon, lat])),
+        });
+        marker.set('infraId', inf.id);
+        marker.setStyle(
+          new Style({
+            image: new CircleStyle({
+              radius: iv.agency === 'ANP' ? 14 : 12,
+              fill: new Fill({
+                color: iv.status === 'STANDBY' ? '#64748B' : meta.colorHex,
+              }),
+              stroke: new Stroke({
+                color: '#FFFFFF',
+                width: 2,
+              }),
+            }),
+            text: new Text({
+              text: meta.shortLabel,
+              font: '700 8.5px sans-serif',
+              fill: new Fill({ color: '#FFFFFF' }),
+              offsetY: 0.5,
+            }),
+          }),
+        );
+        src.addFeature(marker);
+      });
+    }
+  }, [interventions, perturbationTargets, infrastructures, showInterventions, ar]);
+
   // Layer visibility sync
   useEffect(() => {
     corridorLayerRef.current?.setVisible(showCorridors);
     depLayerRef.current?.setVisible(showDeps);
     footprintLayerRef.current?.setVisible(showFootprints);
     boundaryLayerRef.current?.setVisible(showBoundaries);
-  }, [showCorridors, showDeps, showFootprints, showBoundaries]);
+    interventionLayerRef.current?.setVisible(showInterventions);
+  }, [showCorridors, showDeps, showFootprints, showBoundaries, showInterventions]);
 
   // Sync external WMS / GeoServer TileWMS layers above basemaps and below vector overlays
   useEffect(() => {
@@ -1509,6 +1678,13 @@ export function SigMapView({
             <input type="checkbox" checked={showBoundaries} onChange={(e) => setShowBoundaries(e.target.checked)} className="accent-[#1E40AF]" />
             {ar ? 'البلديات' : 'Communes'}
           </label>
+          <label className="flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+            <input type="checkbox" checked={showInterventions} onChange={(e) => setShowInterventions(e.target.checked)} className="accent-emerald-700" />
+            {ar ? 'التدخلات' : 'Interventions'}
+            {interventions.length > 0 && (
+              <span className="text-[10px] font-mono-tab font-semibold text-emerald-700">({interventions.length})</span>
+            )}
+          </label>
           <button
             type="button"
             onClick={openPlacementMode}
@@ -1693,6 +1869,52 @@ export function SigMapView({
             </button>
           </div>
         )}
+
+        {/* Active interventions & sabotage / 2nd-strike legend */}
+        {showInterventions &&
+          (interventions.length > 0 ||
+            perturbationTargets.some(
+              (t) => t.type === 'ENEMY_SABOTAGE' || t.type === 'SECOND_STRIKE' || t.isSecondStrike,
+            )) && (
+            <div className="absolute bottom-3 end-3 z-20 bg-white/95 border border-slate-300 rounded-md px-3 py-2 text-[11px] text-slate-800 shadow-sm max-w-[300px] space-y-1.5">
+              <div className="font-semibold flex items-center gap-1.5 text-slate-900">
+                <ShieldAlert className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                <span>
+                  {ar
+                    ? 'الانتشار الميداني والسيناريو النشط'
+                    : 'Dispositif d’intervention actif'}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {Array.from(new Set(interventions.map((iv) => iv.agency))).map((code) => {
+                  const meta = INTERVENTION_AGENCIES[code];
+                  const count = interventions.filter((iv) => iv.agency === code).length;
+                  return (
+                    <span
+                      key={code}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-white text-[10px] font-bold font-mono-tab"
+                      style={{ backgroundColor: meta.colorHex }}
+                      title={ar ? meta.nameAr : meta.nameFr}
+                    >
+                      {meta.shortLabel} ×{count}
+                    </span>
+                  );
+                })}
+              </div>
+              {perturbationTargets.some(
+                (t) => t.type === 'ENEMY_SABOTAGE' || t.type === 'SECOND_STRIKE' || t.isSecondStrike,
+              ) && (
+                <div className="flex flex-wrap gap-2 text-[10px] text-red-800 font-medium pt-0.5 border-t border-slate-100">
+                  {perturbationTargets.some((t) => t.type === 'ENEMY_SABOTAGE') && (
+                    <span>⚠ {ar ? 'عمل تخريبي معادٍ' : 'Sabotage ennemi'}</span>
+                  )}
+                  {perturbationTargets.some((t) => t.type === 'SECOND_STRIKE' || t.isSecondStrike) && (
+                    <span>⚠ {ar ? 'ضربة عسكرية ثانية' : '2e frappe ennemie'}</span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
         {/* Confirmation banner after creating an infrastructure or dependency */}
         {!drawZoneMode && !drawDepMode && !placementMode && !editingInfraId && mapNotice && (
